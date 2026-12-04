@@ -1,12 +1,58 @@
-# Co-op Tracker Database
+# Application Tracker
 
-A relational MySQL database for tracking a student's co-op job search, from job postings and applications through interviews, offers, and status changes. It runs in Docker, so anyone can start the full schema with one command.
+A full-stack app for tracking co-op, internship, and job applications in one place.
 
-Built as a group project for CS 3200 (Database Design) at Northeastern University.
+Students in co-op programs apply through many different portals, such as Greenhouse, NUworks, Ashby, and Lever. Most end up tracking their applications by hand in Notion or Google Sheets, and those go out of date quickly. Application Tracker brings everything into a single MySQL database. Users can follow each application from submission to offer, store interview details, and see metrics about their own search.
 
-**Tech:** MySQL 8.0 · Docker Compose · SQL (DDL, constraints, indexing)
+**Team:** Stasia Cheng, Huy Nguyen, Charles O'Connell, Matthew Kenville
 
-## Features
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React + Vite (JavaScript) |
+| Backend | Python + FastAPI |
+| Database | MySQL 8.0 |
+| Infrastructure | Docker Compose, GitHub |
+| Data | Job board APIs (such as Greenhouse), an ETL pipeline, and synthetic test data generated with Faker |
+
+## Architecture
+
+```mermaid
+flowchart TD
+    U[User] --> FE["Frontend<br/>React + Vite"]
+    FE -- "HTTP / JSON" --> BE["Backend<br/>Python + FastAPI"]
+    BE -- "SQL queries" --> DB[("MySQL database")]
+    API["External job board APIs<br/>Greenhouse, Lever, Ashby"] -- "ETL: clean and standardize" --> BE
+```
+
+1. The backend pulls job postings from external APIs, standardizes the different data formats, and stores them in MySQL.
+2. User actions in the frontend (search, track, update) are sent to the backend as API requests.
+3. The backend runs SQL queries and returns the results for the frontend to display.
+
+When an API needs permission to use, the project falls back to manually entered records and synthetic data made with Python's Faker library.
+
+## What users can do
+
+- Track every application in one place
+- Move applications through stages: Applied → Online Assessment → Interviewing → Offer or Rejected
+- Filter applications by company, position, status, location, salary, and date applied
+- Record interview dates, rounds, types, notes, and outcomes
+- See their own response rates, interview conversion rates, and rejection rates
+- Keep track of upcoming interviews, assessments, and follow-up dates
+- Save job descriptions, pay, qualifications, and links to the original postings
+- Keep a history of status changes and interactions with employers
+
+## Project status
+
+- [x] Relational schema design (13 tables)
+- [x] Dockerized MySQL database
+- [ ] Seed data (Faker)
+- [ ] FastAPI backend
+- [ ] ETL pipeline for job board APIs
+- [ ] React frontend and analytics views
+
+## Database design
 
 - **13 normalized tables** covering students, companies, job platforms, postings, skills, applications, interviews, and offers
 - **Referential integrity** through foreign keys, with `ON DELETE CASCADE` where child records shouldn't outlive their parent (for example, an application's interviews and offers)
@@ -15,7 +61,7 @@ Built as a group project for CS 3200 (Database Design) at Northeastern Universit
 - **Multiple co-op cycles:** each student can have several `Coop Search` records (one per co-op), each with its own applications
 - **Reproducible setup:** Docker Compose builds and loads the schema automatically, so every team member gets an identical database
 
-## Schema
+### Schema
 
 ```mermaid
 erDiagram
@@ -52,7 +98,7 @@ erDiagram
 
 The full DDL is in [`init/01-schema.sql`](init/01-schema.sql).
 
-## Getting started
+## Running the database
 
 **Requirements:** [Docker Desktop](https://www.docker.com/products/docker-desktop/)
 
