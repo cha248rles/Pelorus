@@ -75,6 +75,8 @@ function money(n) {
 
 export function formatSalary(min, max, unit) {
   if (min == null && max == null) return '—'
+  // Postings imported by the ETL pipeline without pay info are stored as 0 / 'unspecified'.
+  if (unit === 'unspecified' || (Number(min) === 0 && Number(max) === 0)) return 'Not listed'
   const suffix = UNIT_SUFFIX[unit] ?? ''
   if (min == null || Number(min) === Number(max)) return `${money(max ?? min)}${suffix}`
   return `${money(min)}–${money(max)}${suffix}`

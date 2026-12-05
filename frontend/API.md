@@ -160,6 +160,6 @@ These are VARCHAR columns. The frontend offers these values (see `src/lib/consta
 - `interview_status`: Scheduled, Completed, Cancelled, Rescheduled · `interview_result`: Pending, Passed, Failed
 - `event_type`: Follow-up, Online Assessment, Recruiter Contact, Referral, Info Session, Note · `event_status`: Upcoming, Done, Missed
 - `offer_status`: Pending, Accepted, Declined, Rescinded
-- `work_arrangement`: On-site, Hybrid, Remote · `salary_unit`: hourly, monthly, yearly
+- `work_arrangement`: On-site, Hybrid, Remote · `salary_unit`: hourly, monthly, yearly, or `unspecified` (with both salaries 0) for postings imported without pay; `job_duration` and `coop_type` may be `Not specified` for imported postings
 - `proficiency_level` / `minimum_proficiency`: Beginner, Intermediate, Advanced, Expert · `requirement_type`: Required, Preferred
 - `search_status`: Active, Completed, Paused

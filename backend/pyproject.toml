@@ -10,6 +10,7 @@ dependencies = [
     "cryptography>=51.0.1",
     "faker>=40.69.0",
     "fastapi[standard]>=0.165.2",
+    "httpx>=0.29.0",
     "pymysql>=1.2.4",
     "python-dotenv>=1.2.4",
     "sqlalchemy>=2.1.10",

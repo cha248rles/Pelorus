@@ -4,10 +4,10 @@ requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
     "python_full_version == '3.14.*' and platform_python_implementation != 'PyPy'",
-    "python_full_version == '3.13.*' and platform_python_implementation != 'PyPy'",
-    "python_full_version < '3.13' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.14' and platform_python_implementation == 'PyPy'",
+    "python_full_version == '3.13.*' and platform_python_implementation != 'PyPy'",
     "python_full_version == '3.13.*' and platform_python_implementation == 'PyPy'",
+    "python_full_version < '3.13' and platform_python_implementation != 'PyPy'",
     "python_full_version < '3.13' and platform_python_implementation == 'PyPy'",
 ]
 
@@ -59,6 +59,7 @@ dependencies = [
     { name = "cryptography" },
     { name = "faker" },
     { name = "fastapi", extra = ["standard"] },
+    { name = "httpx" },
     { name = "pymysql" },
     { name = "python-dotenv" },
     { name = "sqlalchemy" },
@@ -75,6 +76,7 @@ requires-dist = [
     { name = "cryptography", specifier = ">=51.0.1" },
     { name = "faker", specifier = ">=40.69.0" },
     { name = "fastapi", extras = ["standard"], specifier = ">=0.165.2" },
+    { name = "httpx", specifier = ">=0.29.0" },
     { name = "pymysql", specifier = ">=1.2.4" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
     { name = "sqlalchemy", specifier = ">=2.1.10" },

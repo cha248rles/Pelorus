@@ -49,13 +49,48 @@ The same `--seed` always produces the same data.
 
 [`init/02-seed.sql`](../init/02-seed.sql) is a snapshot of the default data. MySQL loads it automatically when the database volume is first created, so `docker compose up` gives every teammate a populated database. Its dates are fixed at the day it was generated. To refresh them, run `--reset`, or regenerate the file with `--sql`.
 
+## ETL pipeline (real job postings)
+
+`etl/` pulls live postings from the public job board APIs that many companies use, keeps the US internships and co-ops, and loads them into `Job Posting`, `Company`, `Platform` and `Job Skills`.
+
+```bash
+uv run python -m etl                          # every board in etl/sources.toml
+uv run python -m etl --source stripe ramp     # only some boards
+uv run python -m etl --dry-run --show 3       # fetch and transform, print samples, write nothing
+uv run python -m etl --all-roles              # keep full-time roles too
+uv run python -m etl --include-international  # keep postings outside the US
+uv run python -m etl --raw-dir raw/           # also save the raw API JSON
+```
+
+The three stages:
+
+- **Extract** (`extract.py`): downloads each board's postings from the [Greenhouse](https://developers.greenhouse.io/job-board.html), [Lever](https://github.com/lever/postings-api) and [Ashby](https://developers.ashbyhq.com/docs/public-job-posting-api) public APIs, with retries. None of them need an API key. Boards are listed in [`etl/sources.toml`](etl/sources.toml); to add a company, add a `[[source]]` entry with its board name (the last part of its jobs page URL, such as `boards.greenhouse.io/stripe`).
+- **Transform** (`transform.py`): converts each API's format to one record per posting.
+  - Keeps internships and co-ops in the US (or remote in the US).
+  - Turns HTML descriptions into plain text and pulls out the qualifications section.
+  - Reads the pay range from the API's compensation fields or from the description text, and works out its unit (hourly, monthly or yearly).
+  - Finds the season (Summer 2027 → `Summer`), the duration (12 weeks, 6 months), and whether the job is remote, hybrid or on-site.
+  - Matches skills against the `Skills` table. A skill is `Required` if it appears in the qualifications section, otherwise `Preferred`.
+- **Load** (`load.py`): matches companies and platforms by name and creates any that are missing. It upserts postings by `posting_url`, so running the pipeline again only changes postings that changed. It never deletes postings, because applications may point at them.
+
+When a posting doesn't list something, the pipeline stores placeholders instead of guessing:
+
+| Missing value | Stored as |
+|---|---|
+| Pay | `0`, `0`, `unspecified` (the frontend shows "Not listed") |
+| Duration or season | `Not specified` |
+
+Each board loads in its own transaction, so one failure doesn't undo the others. The schema's `utf8mb3` tables can't store emoji, so the pipeline removes them from the text first.
+
+`app.seed --reset` clears every posting, including the imported ones. Run the ETL again afterwards.
+
 ## Tests
 
 ```bash
 uv run pytest
 ```
 
-The tests create a separate `tracker_test` database from `init/01-schema.sql` (as MySQL root), seed it, and run 22 end-to-end API tests. Your `tracker` data is never touched.
+The tests create a separate `tracker_test` database from `init/01-schema.sql` (as MySQL root), seed it, and run 22 end-to-end API tests. `tests/test_etl.py` checks the ETL rules on sample API responses and loads them twice to confirm the second run changes nothing. Your `tracker` data is never touched.
 
 ## Layout
 
@@ -70,6 +105,12 @@ app/
     ├── postings.py      # companies, platforms, job postings
     ├── applications.py  # applications, interviews, events, offers
     └── analytics.py     # stats, upcoming deadlines, recent activity
+etl/
+├── sources.toml         # job boards to import
+├── extract.py           # Greenhouse / Lever / Ashby API clients
+├── transform.py         # filtering, HTML → text, pay, season, skills
+├── load.py              # upsert into MySQL
+└── __main__.py          # python -m etl
 tests/                   # pytest suite (TestClient against tracker_test)
 ```
 

@@ -1,0 +1,77 @@
+# Job boards the ETL pipeline pulls from. All three platforms have public,
+# key-free JSON APIs. Add a board by finding the company's careers page URL:
+#   Greenhouse: boards.greenhouse.io/<board>   or job-boards.greenhouse.io/<board>
+#   Lever:      jobs.lever.co/<board>
+#   Ashby:      jobs.ashbyhq.com/<board>
+# `company` and `industry` fill the Company table (industry is NOT NULL and
+# no API provides it). `website` is optional.
+
+[[source]]
+platform = "greenhouse"
+board = "stripe"
+company = "Stripe"
+industry = "Finance"
+website = "https://stripe.com"
+
+[[source]]
+platform = "greenhouse"
+board = "robinhood"
+company = "Robinhood"
+industry = "Finance"
+website = "https://robinhood.com"
+
+[[source]]
+platform = "greenhouse"
+board = "databricks"
+company = "Databricks"
+industry = "Software"
+website = "https://www.databricks.com"
+
+[[source]]
+platform = "greenhouse"
+board = "datadog"
+company = "Datadog"
+industry = "Software"
+website = "https://www.datadoghq.com"
+
+[[source]]
+platform = "greenhouse"
+board = "duolingo"
+company = "Duolingo"
+industry = "Education"
+website = "https://www.duolingo.com"
+
+[[source]]
+platform = "greenhouse"
+board = "airbnb"
+company = "Airbnb"
+industry = "E-commerce"
+website = "https://www.airbnb.com"
+
+[[source]]
+platform = "lever"
+board = "palantir"
+company = "Palantir"
+industry = "Software"
+website = "https://www.palantir.com"
+
+[[source]]
+platform = "lever"
+board = "spotify"
+company = "Spotify"
+industry = "Media"
+website = "https://www.spotify.com"
+
+[[source]]
+platform = "ashby"
+board = "ramp"
+company = "Ramp"
+industry = "Finance"
+website = "https://ramp.com"
+
+[[source]]
+platform = "ashby"
+board = "notion"
+company = "Notion"
+industry = "Software"
+website = "https://www.notion.com"
