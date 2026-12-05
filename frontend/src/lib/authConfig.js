@@ -23,6 +23,7 @@ const MESSAGES = {
   'auth/account-exists-with-different-credential': 'This email already signs in another way. Use your password instead.',
   'auth/operation-not-allowed': 'This sign-in method is turned off in the Firebase project.',
   'auth/unauthorized-domain': "This site isn't on the Firebase project's list of authorized domains.",
+  'auth/auth-domain-config-required': 'Google sign-in needs VITE_FIREBASE_AUTH_DOMAIN in .env.local.',
   'auth/invalid-api-key': 'The Firebase API key in .env.local is wrong.',
 }
 // The user closed the Google window themselves; nothing to report.

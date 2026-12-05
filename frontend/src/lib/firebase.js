@@ -12,7 +12,9 @@ import {
 const env = import.meta.env
 const config = {
   apiKey: env.VITE_FIREBASE_API_KEY,
-  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
+  // Google sign-in needs this. Firebase's default is <project id>.firebaseapp.com.
+  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN
+    || (env.VITE_FIREBASE_PROJECT_ID && `${env.VITE_FIREBASE_PROJECT_ID}.firebaseapp.com`),
   projectId: env.VITE_FIREBASE_PROJECT_ID,
   appId: env.VITE_FIREBASE_APP_ID,
 }
@@ -41,9 +43,24 @@ export const firebaseBackend = {
   mode: 'firebase',
   usingEmulator: Boolean(EMULATOR_URL),
 
-  // onIdTokenChanged also fires after reload() + a forced token refresh,
-  // which is how the app notices that an email has just been verified.
-  subscribe: (cb) => onIdTokenChanged(firebaseAuth(), (u) => cb(toAccount(u))),
+  // "Verified" is read from the ID token, not the user object: the backend
+  // checks the token, and after the user clicks the email link the user object
+  // updates before a fresh token is issued. reload() forces that new token,
+  // which fires onIdTokenChanged again.
+  subscribe(cb) {
+    let latest = 0
+    return onIdTokenChanged(firebaseAuth(), async (u) => {
+      const call = ++latest
+      if (!u) return cb(null)
+      let verified = false
+      try {
+        verified = (await u.getIdTokenResult()).claims.email_verified === true
+      } catch {
+        // No token (e.g. offline): treat as unverified until it can be checked.
+      }
+      if (call === latest) cb({ ...toAccount(u), emailVerified: verified })
+    })
+  },
 
   signIn: (email, password) => signInWithEmailAndPassword(firebaseAuth(), email, password),
 
