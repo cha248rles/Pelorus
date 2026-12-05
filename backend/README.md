@@ -10,7 +10,7 @@ Queries are written as plain SQL (SQLAlchemy `text()`), so each endpoint's SQL c
 ```bash
 cd backend
 uv sync                          # install dependencies into .venv
-uv run python -m app.seed        # fill the database with sample data (first time only)
+uv run python -m app.seed --reset   # optional: regenerate sample data with today's dates
 uv run fastapi dev app/main.py   # http://localhost:8000, interactive docs at /docs
 ```
 
@@ -28,20 +28,26 @@ The defaults connect to `127.0.0.1:3307` as `tracker` / `trackerpassword`. To ch
 
 ```bash
 docker compose --profile api up -d   # from the repo root: MySQL + API on port 8000
-docker exec coop-tracker-api python -m app.seed
 ```
 
-## Sample data
+## Sample data (Faker)
 
-`app/seed.py` generates the same kind of data as the frontend's mock mode, with dates relative to today:
+`app/seed.py` generates data for all 13 tables with [Faker](https://faker.readthedocs.io/). Faker supplies people, company names, cities, websites, dates, times and job descriptions. A custom Faker provider (`CoopProvider`) adds the co-op vocabulary Faker doesn't have: roles with their skills and pay bands, skills, job boards, majors, and interview notes.
 
-- **User 1 (Jordan Rivera)**, the student the frontend signs in as. Two co-op searches: a finished one with an accepted offer, and an active one with 34 applications at every stage, upcoming interviews, open online assessments and a pending offer.
-- **4 more students** with names from Faker, each with an active search.
-- 18 fictional companies, 7 platforms, 26 skills, 111 postings.
+With the defaults you get 30 students, 40 companies, 320 job postings, about 560 applications, and the status history, interviews, events and offers that go with them. Many students apply to the same postings. Dates are relative to today, so the dashboard always has recent activity and upcoming interviews.
+
+User 1 is the student the frontend signs in as. Their data always includes a finished co-op search and an active one with applications at every stage, upcoming interviews, an open online assessment and a pending offer.
 
 ```bash
-uv run python -m app.seed --reset   # wipe all tables and reseed
+uv run python -m app.seed --reset                      # wipe all tables and regenerate
+uv run python -m app.seed --reset --students 100       # bigger data set
+uv run python -m app.seed --reset --seed 7             # different (but repeatable) data
+uv run python -m app.seed --sql ../init/02-seed.sql    # write INSERTs to a file instead
 ```
+
+The same `--seed` always produces the same data.
+
+[`init/02-seed.sql`](../init/02-seed.sql) is a snapshot of the default data. MySQL loads it automatically when the database volume is first created, so `docker compose up` gives every teammate a populated database. Its dates are fixed at the day it was generated. To refresh them, run `--reset`, or regenerate the file with `--sql`.
 
 ## Tests
 

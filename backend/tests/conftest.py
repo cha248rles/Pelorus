@@ -50,10 +50,10 @@ def database():
     from datetime import date
 
     from app.db import engine
-    from app.seed import Builder, insert_all
+    from app.seed import Generator, insert_all
 
     with engine.begin() as conn:
-        insert_all(conn, Builder(date.today()).build())
+        insert_all(conn, Generator(date.today()).build())
     yield
     engine.dispose()
 

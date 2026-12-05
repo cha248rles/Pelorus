@@ -47,7 +47,7 @@ When an API needs permission to use, the project falls back to manually entered 
 
 - [x] Relational schema design (13 tables)
 - [x] Dockerized MySQL database
-- [x] Seed data (Faker), via `backend/app/seed.py`
+- [x] Sample data generated with Faker (`backend/app/seed.py`), loaded automatically from `init/02-seed.sql`
 - [x] FastAPI backend, with an end-to-end test suite
 - [ ] ETL pipeline for job board APIs
 - [x] React frontend and analytics views
@@ -145,7 +145,7 @@ With the database running (see above):
 # Backend: http://localhost:8000 (API docs at /docs)
 cd backend
 uv sync
-uv run python -m app.seed        # sample data, first time only
+uv run python -m app.seed --reset   # optional: fresh Faker data with today's dates
 uv run fastapi dev app/main.py
 
 # Frontend: http://localhost:5173 (in a second terminal)
@@ -166,7 +166,8 @@ coop-tracker-db/
 ├── docker-compose.yml   # MySQL 8.0 service, data volume, healthcheck
 ├── .env.example         # Configurable credentials and port
 ├── init/
-│   └── 01-schema.sql    # Database schema (runs automatically)
+│   ├── 01-schema.sql    # Database schema (runs automatically)
+│   └── 02-seed.sql      # Faker sample data (runs automatically)
 ├── backend/             # FastAPI app, seed script, tests
 └── frontend/            # React + Vite app
     ├── API.md           # Contract between the frontend and the FastAPI backend
