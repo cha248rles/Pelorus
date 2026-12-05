@@ -12,7 +12,7 @@ npm run dev        # http://localhost:5173
 
 By default the app runs on **sample data** stored in your browser (a sample student, two co-op searches and about 55 applications), so you can use every page without the backend. Changes are saved in `localStorage`. The ↻ button at the bottom of the sidebar resets the sample data.
 
-To use the FastAPI backend instead:
+To use the FastAPI backend ([`../backend`](../backend)) instead:
 
 ```bash
 cp .env.example .env.local

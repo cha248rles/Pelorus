@@ -4,11 +4,11 @@ The frontend calls these routes under `/api`. In development the Vite server
 forwards `/api/*` to `http://localhost:8000`, so FastAPI routes should be
 mounted under the `/api` prefix (for example `APIRouter(prefix="/api")`).
 
-Until the backend exists, the frontend runs in **mock mode**: `src/api/mock/server.js`
-answers every route below from in-browser tables that mirror
-`init/01-schema.sql`. That file is the reference implementation: each
-handler shows the joins, filters and aggregates the SQL should perform.
-Switch to the real backend with `VITE_API_MODE=http` (see `.env.example`).
+The backend in `../backend` implements every route below (its SQL is in
+`backend/app/routers/`). Point the frontend at it with `VITE_API_MODE=http`
+(see `.env.example`). Without that, the frontend runs in **mock mode**:
+`src/api/mock/server.js` answers the same routes from in-browser tables that
+mirror `init/01-schema.sql`. Keep the two in sync when a route changes.
 
 ## Conventions
 

@@ -47,10 +47,10 @@ When an API needs permission to use, the project falls back to manually entered 
 
 - [x] Relational schema design (13 tables)
 - [x] Dockerized MySQL database
-- [ ] Seed data (Faker)
-- [ ] FastAPI backend
+- [x] Seed data (Faker), via `backend/app/seed.py`
+- [x] FastAPI backend, with an end-to-end test suite
 - [ ] ETL pipeline for job board APIs
-- [x] React frontend and analytics views (runs on sample data until the backend is ready; see [`frontend/`](frontend/))
+- [x] React frontend and analytics views
 
 ## Database design
 
@@ -137,17 +137,27 @@ docker compose down -v    # stop the database and delete all data; init/ runs ag
 
 Scripts in `init/` only run when the database is created, so after editing them, reset with `docker compose down -v && docker compose up -d`.
 
-## Running the frontend
+## Running the app
 
-**Requirements:** [Node.js](https://nodejs.org/) 20 or newer
+With the database running (see above):
 
 ```bash
+# Backend: http://localhost:8000 (API docs at /docs)
+cd backend
+uv sync
+uv run python -m app.seed        # sample data, first time only
+uv run fastapi dev app/main.py
+
+# Frontend: http://localhost:5173 (in a second terminal)
 cd frontend
 npm install
-npm run dev   # http://localhost:5173
+echo "VITE_API_MODE=http" > .env.local
+npm run dev
 ```
 
-The frontend works on its own with built-in sample data, so you can try it without the backend. Set `VITE_API_MODE=http` in `frontend/.env.local` to use the FastAPI backend on port 8000. [`frontend/API.md`](frontend/API.md) lists every route the backend needs to provide. See [`frontend/README.md`](frontend/README.md) for more.
+Without `VITE_API_MODE=http`, the frontend runs on its own built-in sample data, so it can be developed without the backend. If you don't want to install Python, `docker compose --profile api up -d` runs the backend in a container.
+
+More detail: [`backend/README.md`](backend/README.md), [`frontend/README.md`](frontend/README.md), and the API contract in [`frontend/API.md`](frontend/API.md).
 
 ## Project structure
 
@@ -157,6 +167,7 @@ coop-tracker-db/
 ├── .env.example         # Configurable credentials and port
 ├── init/
 │   └── 01-schema.sql    # Database schema (runs automatically)
+├── backend/             # FastAPI app, seed script, tests
 └── frontend/            # React + Vite app
     ├── API.md           # Contract between the frontend and the FastAPI backend
     └── src/
