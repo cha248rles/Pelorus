@@ -50,7 +50,7 @@ When an API needs permission to use, the project falls back to manually entered 
 - [ ] Seed data (Faker)
 - [ ] FastAPI backend
 - [ ] ETL pipeline for job board APIs
-- [ ] React frontend and analytics views
+- [x] React frontend and analytics views (runs on sample data until the backend is ready; see [`frontend/`](frontend/))
 
 ## Database design
 
@@ -137,12 +137,27 @@ docker compose down -v    # stop the database and delete all data; init/ runs ag
 
 Scripts in `init/` only run when the database is created, so after editing them, reset with `docker compose down -v && docker compose up -d`.
 
+## Running the frontend
+
+**Requirements:** [Node.js](https://nodejs.org/) 20 or newer
+
+```bash
+cd frontend
+npm install
+npm run dev   # http://localhost:5173
+```
+
+The frontend works on its own with built-in sample data, so you can try it without the backend. Set `VITE_API_MODE=http` in `frontend/.env.local` to use the FastAPI backend on port 8000. [`frontend/API.md`](frontend/API.md) lists every route the backend needs to provide. See [`frontend/README.md`](frontend/README.md) for more.
+
 ## Project structure
 
 ```
 coop-tracker-db/
 ├── docker-compose.yml   # MySQL 8.0 service, data volume, healthcheck
 ├── .env.example         # Configurable credentials and port
-└── init/
-    └── 01-schema.sql    # Database schema (runs automatically)
+├── init/
+│   └── 01-schema.sql    # Database schema (runs automatically)
+└── frontend/            # React + Vite app
+    ├── API.md           # Contract between the frontend and the FastAPI backend
+    └── src/
 ```
