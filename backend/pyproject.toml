@@ -1,0 +1,29 @@
+[project]
+name = "application-tracker-backend"
+version = "0.1.0"
+description = "FastAPI backend for the Application Tracker"
+authors = [
+    { name = "cha248rles", email = "137447150+cha248rles@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "cryptography>=51.0.1",
+    "faker>=40.69.0",
+    "fastapi[standard]>=0.165.2",
+    "pymysql>=1.2.4",
+    "python-dotenv>=1.2.4",
+    "sqlalchemy>=2.1.10",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

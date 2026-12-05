@@ -19,5 +19,23 @@ services:
       timeout: 5s
       retries: 20
 
+  # Optional: the FastAPI backend in a container.
+  #   docker compose --profile api up -d
+  api:
+    build: ./backend
+    container_name: coop-tracker-api
+    profiles: ["api"]
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: tracker
+      DB_USER: ${MYSQL_USER:-tracker}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-trackerpassword}
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   db-data:

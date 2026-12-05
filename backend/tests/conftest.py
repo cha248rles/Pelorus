@@ -1,0 +1,66 @@
+"""Tests run against a throwaway database (tracker_test by default) built
+from init/01-schema.sql and filled by the seed script. The real `tracker`
+database is never touched. Needs the MySQL container to be running.
+"""
+
+import os
+from pathlib import Path
+
+import pymysql
+import pytest
+from pymysql.constants import CLIENT
+
+TEST_DB = os.environ.setdefault("TEST_DB_NAME", "tracker_test")
+os.environ["DB_NAME"] = TEST_DB  # must be set before app.db is imported
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+SCHEMA = Path(__file__).resolve().parents[2] / "init" / "01-schema.sql"
+
+
+def _root_connection():
+    return pymysql.connect(
+        host=os.getenv("DB_HOST", "127.0.0.1"),
+        port=int(os.getenv("DB_PORT", "3307")),
+        user="root",
+        password=os.getenv("MYSQL_ROOT_PASSWORD", "rootpassword"),
+        client_flag=CLIENT.MULTI_STATEMENTS,
+        autocommit=True,
+    )
+
+
+def _build_test_database():
+    # The dump starts with CREATE DATABASE `tracker` / USE `tracker`; point it at the test DB instead.
+    sql = SCHEMA.read_text().replace("`tracker`", f"`{TEST_DB}`")
+    conn = _root_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(f"DROP DATABASE IF EXISTS `{TEST_DB}`")
+            cur.execute(sql)
+            while cur.nextset():
+                pass
+            cur.execute(f"GRANT ALL PRIVILEGES ON `{TEST_DB}`.* TO '{os.getenv('DB_USER', 'tracker')}'@'%'")
+    finally:
+        conn.close()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def database():
+    _build_test_database()
+    from datetime import date
+
+    from app.db import engine
+    from app.seed import Builder, insert_all
+
+    with engine.begin() as conn:
+        insert_all(conn, Builder(date.today()).build())
+    yield
+    engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def client(database):
+    from app.main import app
+
+    with TestClient(app) as c:
+        yield c
