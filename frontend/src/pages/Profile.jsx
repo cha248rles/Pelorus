@@ -68,7 +68,7 @@ function UserForm({ user, onSaved }) {
         <Field label="Last name" required><input className="input" required value={v.last_name ?? ''} onChange={set('last_name')} /></Field>
         <Field label="Email" className="span-2">
           <input className="input" type="email" value={v.email ?? ''} readOnly aria-describedby="email-help" />
-          <span id="email-help" className="small muted">This is the email you sign in with, so it can&apos;t be changed here.</span>
+          <small id="email-help" className="muted">This is the email you sign in with, so it can&apos;t be changed here.</small>
         </Field>
         <Field label="School" className="span-2"><input className="input" value={v.school ?? ''} onChange={set('school')} /></Field>
         <Field label="Major"><input className="input" value={v.major ?? ''} onChange={set('major')} /></Field>

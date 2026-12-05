@@ -561,7 +561,7 @@ details.table-view td, details.table-view th { padding: 3px 14px 3px 0; text-ali
   border-radius: var(--radius-sm); background: var(--danger-soft); color: var(--danger); font-size: 13px;
 }
 .auth-error svg { width: 16px; height: 16px; flex: none; margin-top: 1px; }
-.auth-form .auth-error { margin-top: 0; }
+.auth-form.stack .auth-error { margin-top: 0; }
 .auth-note {
   margin-top: 16px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2);
   color: var(--text-2); font-size: 13px; line-height: 1.5;
@@ -583,3 +583,4 @@ details.table-view td, details.table-view th { padding: 3px 14px 3px 0; text-ali
 .account-text { display: flex; flex-direction: column; min-width: 0; flex: 1; font-size: 13px; }
 .account-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .input[readonly] { background: var(--surface-2); color: var(--text-2); }
+.auth-section { font-size: 14px; margin: 22px 0 12px; padding-top: 18px; border-top: 1px solid var(--border); }

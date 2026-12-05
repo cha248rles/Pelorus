@@ -37,7 +37,7 @@ The dev server forwards `/api/*` to `http://localhost:8000` (change it with `API
 | `/profile` | Your details, skills (with proficiency and years), and co-op searches |
 | `/login`, `/signup`, `/reset-password` | Sign in with email and password or Google, create an account, reset a password |
 
-Signed-out visitors are sent to `/login` and returned to the page they wanted afterwards. A new account goes through three steps: verify the email (Firebase sends the link), create a profile, and start a first co-op search.
+Signed-out visitors are sent to `/login` and returned to the page they wanted afterwards. Sign-up is one form: email and password plus your name, school, major, degree, graduation year and what you're looking for. Firebase creates the account and emails a verification link; the profile details wait in the browser (`src/lib/pendingProfile.js`) and are saved, with a first co-op search, as soon as the email is verified. Accounts that arrive another way (Google sign-in, or verifying in a different browser) fill in the same details on one setup screen.
 
 The co-op search picker in the sidebar scopes every page to one co-op cycle.
 

@@ -9,6 +9,7 @@ import { Field, Select } from '../../components/ui.jsx'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { MISSING_FIREBASE_CONFIG, authErrorMessage } from '../../lib/authConfig.js'
 import { useSession } from '../../context/SessionContext.jsx'
+import { discardPendingProfile, savePendingProfile } from '../../lib/pendingProfile.js'
 import { SEARCH_TYPES } from '../../lib/constants.js'
 import { todayISO } from '../../lib/format.js'
 
@@ -149,6 +150,7 @@ export function Signup() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
+  const [profile, setProfile] = useState(EMPTY_PROFILE)
   const action = useAction()
 
   function submit(e) {
@@ -157,32 +159,46 @@ export function Signup() {
       action.setError("The passwords don't match.")
       return
     }
-    action.run(() => auth.signUp(email.trim(), password))
+    action.run(async () => {
+      // Saved first: in sample-data mode the new account is signed in immediately.
+      savePendingProfile(email, cleanProfile(profile))
+      try {
+        await auth.signUp(email.trim(), password)
+      } catch (err) {
+        discardPendingProfile()
+        throw err
+      }
+    })
   }
 
   return (
     <AuthShell
+      wide
       title="Create your account"
-      subtitle="You'll confirm your email, then add a few details about your studies."
+      subtitle="We'll email you a link to confirm your address, then you're in."
       footer={<>Already have an account? <Link to="/login">Sign in</Link></>}
     >
       <ModeNote onUseSample={() => setEmail(auth.sampleEmail)} />
       <GoogleButton action={action} />
-      <form className="stack auth-form" onSubmit={submit}>
-        <Field label="Email">
-          <input className="input" type="email" autoComplete="email" required autoFocus
-            value={email} onChange={(e) => setEmail(e.target.value)} />
-        </Field>
-        <Field label="Password">
-          <input className="input" type="password" autoComplete="new-password" required minLength={6}
-            value={password} onChange={(e) => setPassword(e.target.value)} />
-        </Field>
-        <Field label="Confirm password">
-          <input className="input" type="password" autoComplete="new-password" required minLength={6}
-            value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-        </Field>
+      <form className="auth-form" onSubmit={submit}>
+        <div className="form-grid">
+          <Field label="Email" required className="span-2">
+            <input className="input" type="email" autoComplete="email" required autoFocus
+              value={email} onChange={(e) => setEmail(e.target.value)} />
+          </Field>
+          <Field label="Password" required>
+            <input className="input" type="password" autoComplete="new-password" required minLength={6}
+              value={password} onChange={(e) => setPassword(e.target.value)} />
+          </Field>
+          <Field label="Confirm password" required>
+            <input className="input" type="password" autoComplete="new-password" required minLength={6}
+              value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+          </Field>
+        </div>
+        <h2 className="auth-section">About you</h2>
+        <ProfileFields v={profile} setV={setProfile} />
         <FormError>{action.error}</FormError>
-        <button className="btn btn-primary btn-block" disabled={action.busy}>
+        <button className="btn btn-primary btn-block" style={{ marginTop: 18 }} disabled={action.busy}>
           {action.busy ? 'Creating account…' : 'Create account'}
         </button>
       </form>
@@ -274,7 +290,7 @@ export function VerifyEmail() {
     >
       <div className="auth-sent">
         <IconMail />
-        <p>We sent a verification link to <strong>{auth.account.email}</strong>. Open it, then come back here.</p>
+        <p>We sent a verification link to <strong>{auth.account.email}</strong>. Open it, then come back here and your account will be ready.</p>
       </div>
       <ModeNote />
       {notice && <div className="auth-note">{notice}</div>}
@@ -288,31 +304,71 @@ export function VerifyEmail() {
 }
 
 const DEGREES = ["Bachelor's", "Master's", 'PhD', 'Associate']
+const EMPTY_PROFILE = {
+  first_name: '', last_name: '', school: '', major: '', degree_level: '', graduation_year: '', search_type: 'Co-op',
+}
 
+/** Form values → the POST /me body, plus the kind of search to start. */
+function cleanProfile(v) {
+  return {
+    first_name: v.first_name.trim(),
+    last_name: v.last_name.trim(),
+    school: v.school.trim() || null,
+    major: v.major.trim() || null,
+    degree_level: v.degree_level || null,
+    graduation_year: v.graduation_year ? Number(v.graduation_year) : null,
+    search_type: v.search_type,
+  }
+}
+
+function ProfileFields({ v, setV, autoFocus }) {
+  const set = (k) => (e) => setV((x) => ({ ...x, [k]: e.target.value }))
+  return (
+    <div className="form-grid">
+      <Field label="First name" required>
+        <input className="input" required autoFocus={autoFocus} autoComplete="given-name" maxLength={100}
+          value={v.first_name} onChange={set('first_name')} />
+      </Field>
+      <Field label="Last name" required>
+        <input className="input" required autoComplete="family-name" maxLength={100}
+          value={v.last_name} onChange={set('last_name')} />
+      </Field>
+      <Field label="School" className="span-2">
+        <input className="input" autoComplete="organization" maxLength={100} placeholder="Northeastern University"
+          value={v.school} onChange={set('school')} />
+      </Field>
+      <Field label="Major">
+        <input className="input" maxLength={45} placeholder="Computer Science" value={v.major} onChange={set('major')} />
+      </Field>
+      <Field label="Degree">
+        <Select value={v.degree_level} onChange={set('degree_level')} placeholder="—" options={DEGREES} />
+      </Field>
+      <Field label="Graduation year">
+        <input className="input" type="number" min="2000" max="2100" placeholder="2028"
+          value={v.graduation_year} onChange={set('graduation_year')} />
+      </Field>
+      <Field label="Looking for" required>
+        <Select value={v.search_type} onChange={set('search_type')} options={SEARCH_TYPES} />
+      </Field>
+    </div>
+  )
+}
+
+/** For accounts that arrive without the sign-up form's details (Google sign-in, or another browser). */
 export function CreateProfile() {
   const auth = useAuth()
   const { createProfile } = useSession()
   const [first, ...rest] = (auth.account.name ?? '').split(' ')
-  const [v, setV] = useState({
-    first_name: first ?? '', last_name: rest.join(' '), school: '', major: '', degree_level: '', graduation_year: '',
-  })
+  const [v, setV] = useState({ ...EMPTY_PROFILE, first_name: first ?? '', last_name: rest.join(' ') })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
-  const set = (k) => (e) => setV((x) => ({ ...x, [k]: e.target.value }))
 
   async function submit(e) {
     e.preventDefault()
     setBusy(true)
     setError(null)
     try {
-      await createProfile({
-        first_name: v.first_name.trim(),
-        last_name: v.last_name.trim(),
-        school: v.school.trim() || null,
-        major: v.major.trim() || null,
-        degree_level: v.degree_level || null,
-        graduation_year: v.graduation_year ? Number(v.graduation_year) : null,
-      })
+      await createProfile(cleanProfile(v))
     } catch (ex) {
       setError(ex.message)
       setBusy(false)
@@ -327,30 +383,7 @@ export function CreateProfile() {
       footer={<>Signed in as {auth.account.email}. <button type="button" className="link-button" onClick={() => auth.signOut()}>Sign out</button></>}
     >
       <form onSubmit={submit} className="auth-form">
-        <div className="form-grid">
-          <Field label="First name" required>
-            <input className="input" required autoFocus autoComplete="given-name" maxLength={100}
-              value={v.first_name} onChange={set('first_name')} />
-          </Field>
-          <Field label="Last name" required>
-            <input className="input" required autoComplete="family-name" maxLength={100}
-              value={v.last_name} onChange={set('last_name')} />
-          </Field>
-          <Field label="School" className="span-2">
-            <input className="input" autoComplete="organization" maxLength={100} placeholder="Northeastern University"
-              value={v.school} onChange={set('school')} />
-          </Field>
-          <Field label="Major">
-            <input className="input" maxLength={45} placeholder="Computer Science" value={v.major} onChange={set('major')} />
-          </Field>
-          <Field label="Degree">
-            <Select value={v.degree_level} onChange={set('degree_level')} placeholder="—" options={DEGREES} />
-          </Field>
-          <Field label="Graduation year">
-            <input className="input" type="number" min="2000" max="2100" placeholder="2028"
-              value={v.graduation_year} onChange={set('graduation_year')} />
-          </Field>
-        </div>
+        <ProfileFields v={v} setV={setV} autoFocus={!v.first_name} />
         <FormError>{error}</FormError>
         <button className="btn btn-primary btn-block" style={{ marginTop: 18 }} disabled={busy}>
           {busy ? 'Saving…' : 'Continue'}

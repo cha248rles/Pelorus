@@ -1,5 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api/client.js'
+import { todayISO } from '../lib/format.js'
+import { discardPendingProfile, readPendingProfile } from '../lib/pendingProfile.js'
+import { useAuth } from './AuthContext.jsx'
 
 // Everything about the signed-in student: their profile row (from GET /me),
 // their co-op searches, and which search is selected. Mounted only once the
@@ -8,7 +11,23 @@ const SEARCH_KEY = 'application-tracker:search-id'
 
 const SessionContext = createContext(null)
 
+/** POST /me, then start the first co-op search. `search_type` isn't a User column. */
+async function createProfileAndSearch({ search_type: searchType, ...profile }) {
+  let me
+  try {
+    me = await api.createMe(profile)
+  } catch (e) {
+    if (e.status !== 409) throw e
+    return // already exists (e.g. created from another tab)
+  }
+  await api.createSearch(me.user_id, {
+    coop_number: 1, search_type: searchType || 'Co-op', search_start_date: todayISO(), search_status: 'Active',
+  })
+}
+
 export function SessionProvider({ children }) {
+  const { account } = useAuth()
+  const email = account.email
   const [user, setUser] = useState(null)
   // 'loading' | 'needs-profile' | 'ready' | 'error'
   const [state, setState] = useState('loading')
@@ -17,17 +36,22 @@ export function SessionProvider({ children }) {
   const [error, setError] = useState(null)
   const [version, setVersion] = useState(0)
 
-  const refresh = useCallback(async () => {
+  const load = useCallback(async () => {
     try {
       let me
       try {
         me = await api.getMe()
       } catch (e) {
-        if (e.status === 404) {
+        if (e.status !== 404) throw e
+        // No profile yet. Use the details from the sign-up form if this browser has them.
+        const pending = readPendingProfile(email)
+        if (!pending) {
           setState('needs-profile')
           return
         }
-        throw e
+        await createProfileAndSearch(pending)
+        discardPendingProfile()
+        me = await api.getMe()
       }
       const s = await api.listSearches(me.user_id)
       setUser(me)
@@ -43,7 +67,14 @@ export function SessionProvider({ children }) {
       setError(e)
       setState((st) => (st === 'ready' ? st : 'error'))
     }
-  }, [])
+  }, [email])
+
+  // One load at a time, so a double effect run can't create the profile twice.
+  const inflight = useRef(null)
+  const refresh = useCallback(() => {
+    inflight.current ??= load().finally(() => { inflight.current = null })
+    return inflight.current
+  }, [load])
 
   useEffect(() => { refresh() }, [refresh, version])
 
@@ -53,7 +84,7 @@ export function SessionProvider({ children }) {
   }, [])
 
   const createProfile = useCallback(async (profile) => {
-    await api.createMe(profile)
+    await createProfileAndSearch(profile)
     await refresh()
   }, [refresh])
 
