@@ -50,12 +50,13 @@ When an API needs permission to use, the project falls back to manually entered 
 ## Project status
 
 - [x] Relational schema design (13 tables)
-- [x] Dockerized MySQL database
+- [x] Everything in Docker: MySQL, the FastAPI backend, the React app (nginx) and a Firebase Auth emulator
 - [x] Sample data generated with Faker (`backend/app/seed.py`), loaded automatically from `init/02-seed.sql`
 - [x] FastAPI backend, with an end-to-end test suite
 - [x] ETL pipeline for job board APIs (`backend/etl/`: Greenhouse, Lever and Ashby)
 - [x] React frontend and analytics views
-- [x] Sign-in with Firebase Authentication (email/password and Google), with each user's data kept private
+- [x] Sign-in with Firebase Authentication (email/password and Google), with each user's data kept private, and account deletion
+- [x] Tests: 71 backend tests (pytest) and 20 browser tests (Playwright), all runnable in Docker
 
 ## Database design
 
@@ -103,19 +104,57 @@ erDiagram
 
 The full DDL is in [`init/01-schema.sql`](init/01-schema.sql).
 
-## Running the database
+## Running it
 
-**Requirements:** [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+**Requirements:** [Docker Desktop](https://www.docker.com/products/docker-desktop/). Nothing else: no Python, Node or Firebase account.
 
 ```bash
 git clone https://github.com/cha248rles/coop-tracker-db.git
 cd coop-tracker-db
-docker compose up -d
+docker compose up -d --build
 ```
 
-On the first start, MySQL runs every `.sql` file in `init/` in alphabetical order to build the database.
+Open **http://localhost:8080** and create an account. The first build takes a few minutes.
 
-### Connecting
+| Container | What it is | On your machine |
+|---|---|---|
+| `db` | MySQL 8.0 with the schema and Faker sample data | `127.0.0.1:3307` |
+| `firebase` | Firebase Auth emulator: local sign-in, no Firebase account | http://localhost:4000/auth (accounts) |
+| `api` | FastAPI backend | http://localhost:8000/docs |
+| `web` | The React app, served by nginx, which also forwards `/api` and sign-in to the containers above | http://localhost:8080 |
+
+**Signing up:** the emulator doesn't send email. To verify a new account, open http://localhost:4000/auth and mark it verified, or copy the link from `docker compose logs firebase`. Then click **I've verified my email** in the app.
+
+**To see the sample student's data**, sign up, then link your email to user 1:
+
+```bash
+docker compose run --rm api python -m app.link_account you@example.com
+```
+
+### Everyday commands
+
+```bash
+docker compose ps                                       # what's running
+docker compose logs -f api                              # follow a container's logs
+docker compose up -d --build                            # rebuild after pulling or changing code
+docker compose run --rm api python -m etl               # import real internship postings
+docker compose run --rm api python -m app.seed --reset  # fresh Faker data with today's dates
+docker compose down                                     # stop everything, keep data
+docker compose down -v                                  # stop and delete all data and accounts
+```
+
+Scripts in `init/` only run when the database is created, so after editing them, reset with `docker compose down -v && docker compose up -d`.
+
+### Tests
+
+```bash
+docker compose --profile test run --rm backend-tests   # pytest: API, sign-in, privacy, ETL (71 tests)
+docker compose --profile test run --rm e2e             # Playwright: the app in a real browser (20 tests)
+```
+
+The browser tests need the stack running (`docker compose up -d`). They sign up fresh accounts through the emulator and delete them at the end. See [`e2e/README.md`](e2e/README.md).
+
+### Connecting to MySQL
 
 | Setting | Value |
 |---|---|
@@ -125,51 +164,39 @@ On the first start, MySQL runs every `.sql` file in `init/` in alphabetical orde
 | User | `tracker` |
 | Password | `trackerpassword` |
 
-These are local development defaults. To change them, copy `.env.example` to `.env` and edit it.
-
-Open a MySQL shell inside the container:
+These are local development defaults. To change them (or any port above), copy `.env.example` to `.env` and edit it.
 
 ```bash
 docker exec -it coop-tracker-db mysql -utracker -ptrackerpassword tracker
 ```
 
-### Stopping and resetting
+### Developing with hot reload
+
+The containers run built code. While changing code, run only the database and emulator in Docker and the app on your machine (needs [uv](https://docs.astral.sh/uv/) and Node):
 
 ```bash
-docker compose down       # stop the database and keep the data
-docker compose down -v    # stop the database and delete all data; init/ runs again on the next start
+docker compose up -d db firebase
+docker compose stop api web   # if the full stack is running (they use the same ports)
+
+cd backend && cp .env.example .env && uv sync && uv run fastapi dev app/main.py   # http://localhost:8000
+cd frontend && cp .env.example .env.local && npm install && npm run dev         # http://localhost:5173
 ```
 
-Scripts in `init/` only run when the database is created, so after editing them, reset with `docker compose down -v && docker compose up -d`.
+Set `VITE_API_MODE=http` in `frontend/.env.local` to use the backend. Without it, the frontend runs on built-in sample data with simulated sign-in, which needs no backend at all.
 
-## Running the app
+### Using a real Firebase project
 
-With the database running (see above):
+The emulator is for local development. To use real Firebase Authentication (needed to deploy), create a project as described in [Sign-in in the backend README](backend/README.md#sign-in-firebase), then put its settings in `.env` and rebuild:
 
 ```bash
-# Backend: http://localhost:8000 (API docs at /docs)
-cd backend
-uv sync
-uv run python -m app.seed --reset   # optional: fresh Faker data with today's dates
-uv run python -m etl                # optional: import real internship postings from job boards
-uv run fastapi dev app/main.py
-
-# Frontend: http://localhost:5173 (in a second terminal)
-cd frontend
-npm install
-cp .env.example .env.local          # set VITE_API_MODE=http
-npm run dev
+FIREBASE_PROJECT_ID=your-project
+FIREBASE_AUTH_EMULATOR_HOST=
+VITE_FIREBASE_API_KEY=AIza...
+VITE_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
+VITE_FIREBASE_PROJECT_ID=your-project
+VITE_FIREBASE_APP_ID=1:1234567890:web:abc123
+VITE_FIREBASE_AUTH_EMULATOR_URL=
 ```
-
-**Sign-in** uses Firebase Authentication. For local development, run the Firebase Auth emulator (no Firebase account needed) from the repo root:
-
-```bash
-npx firebase-tools emulators:start --only auth --project demo-application-tracker
-```
-
-Copy the emulator settings from `backend/.env.example` to `backend/.env` and from `frontend/.env.example` to `frontend/.env.local`. To use a real Firebase project instead, or to sign in as the sample student, see [Sign-in in the backend README](backend/README.md#sign-in-firebase).
-
-Without `VITE_API_MODE=http`, the frontend runs on its own built-in sample data with simulated sign-in, so it can be developed without the backend. If you don't want to install Python, `docker compose --profile api up -d` runs the backend in a container.
 
 More detail: [`backend/README.md`](backend/README.md), [`frontend/README.md`](frontend/README.md), and the API contract in [`frontend/API.md`](frontend/API.md).
 
@@ -177,14 +204,16 @@ More detail: [`backend/README.md`](backend/README.md), [`frontend/README.md`](fr
 
 ```
 coop-tracker-db/
-├── docker-compose.yml   # MySQL 8.0 service, data volume, healthcheck
-├── firebase.json        # Firebase Auth emulator settings (local sign-in)
-├── .env.example         # Configurable credentials and port
+├── docker-compose.yml   # db, firebase, api, web; backend-tests and e2e under the "test" profile
+├── .env.example         # credentials, ports, and real-Firebase settings
+├── firebase.json        # Firebase Auth emulator settings for running it outside Docker
 ├── init/
 │   ├── 01-schema.sql    # Database schema (runs automatically)
 │   └── 02-seed.sql      # Faker sample data (runs automatically)
-├── backend/             # FastAPI app, ETL pipeline, seed script, tests
-└── frontend/            # React + Vite app
-    ├── API.md           # Contract between the frontend and the FastAPI backend
-    └── src/
+├── backend/             # FastAPI app, sign-in, ETL pipeline, seed script, pytest suite (Dockerfile)
+├── frontend/            # React + Vite app, nginx config (Dockerfile)
+│   ├── API.md           # Contract between the frontend and the FastAPI backend
+│   └── src/
+├── firebase/            # Firebase Auth emulator image
+└── e2e/                 # Playwright browser tests
 ```

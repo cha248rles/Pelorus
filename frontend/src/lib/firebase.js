@@ -5,7 +5,7 @@
 // VITE_FIREBASE_AUTH_EMULATOR_URL points the SDK at the Firebase Auth emulator.
 import { initializeApp } from 'firebase/app'
 import {
-  GoogleAuthProvider, connectAuthEmulator, createUserWithEmailAndPassword, getAuth, onIdTokenChanged,
+  GoogleAuthProvider, connectAuthEmulator, createUserWithEmailAndPassword, deleteUser, getAuth, onIdTokenChanged,
   sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signOut,
 } from 'firebase/auth'
 
@@ -18,7 +18,11 @@ const config = {
   projectId: env.VITE_FIREBASE_PROJECT_ID,
   appId: env.VITE_FIREBASE_APP_ID,
 }
-const EMULATOR_URL = env.VITE_FIREBASE_AUTH_EMULATOR_URL
+// "same-origin" = the emulator is proxied by the web server the app is served from
+// (the Docker setup does this in frontend/nginx.conf), so only one port is needed.
+const EMULATOR_URL = env.VITE_FIREBASE_AUTH_EMULATOR_URL === 'same-origin'
+  ? window.location.origin
+  : env.VITE_FIREBASE_AUTH_EMULATOR_URL
 
 let auth = null
 function firebaseAuth() {
@@ -88,6 +92,9 @@ export const firebaseBackend = {
   },
 
   signOut: () => signOut(firebaseAuth()),
+
+  /** Delete the Firebase account. Firebase may ask for a recent sign-in first. */
+  deleteAccount: () => deleteUser(firebaseAuth().currentUser),
 
   /** The ID token the backend verifies. The SDK refreshes it before it expires. */
   getToken: async () => (await firebaseAuth().currentUser?.getIdToken()) ?? null,

@@ -156,6 +156,20 @@ route('POST', '/me', (_, body, __, email) => {
   return u
 })
 
+route('DELETE', '/me', (_, __, ___, email) => {
+  const u = findByEmail(email) ?? notFound('Profile')
+  const searchIds = new Set(db['Coop Search'].filter((s) => s.user_id === u.user_id).map((s) => s.search_id))
+  const appIds = new Set(db.Applications.filter((a) => searchIds.has(a.search_id)).map((a) => a.application_id))
+  for (const t of ['Interviews', 'Status History', 'Application_Events', 'Offers']) {
+    db[t] = db[t].filter((r) => !appIds.has(r.application_id))
+  }
+  db.Applications = db.Applications.filter((a) => !appIds.has(a.application_id))
+  db['Coop Search'] = db['Coop Search'].filter((s) => s.user_id !== u.user_id)
+  db['User Skills'] = db['User Skills'].filter((s) => s.user_id !== u.user_id)
+  db.User = db.User.filter((x) => x.user_id !== u.user_id)
+  return { ok: true }
+})
+
 // Users ------------------------------------------------------------------
 route('GET', '/users/:id', ({ id }) => db.User.find((u) => u.user_id === id) ?? notFound('User'))
 

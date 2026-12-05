@@ -158,3 +158,46 @@ def test_emulator_only_with_demo_project(monkeypatch):
     with pytest.raises(RuntimeError, match="demo-"):
         auth_module.firebase_app()
     auth_module.firebase_app.cache_clear()
+
+
+def test_delete_account_removes_only_own_data(app, client):
+    from app.db import engine, scalar
+
+    email = "leaving.soon@example.com"
+    with TestClient(app, headers=auth(email)) as c:
+        uid = c.post("/api/me", json=PROFILE).json()["user_id"]
+        search = c.post(f"/api/users/{uid}/searches", json={
+            "coop_number": 1, "search_type": "Co-op", "search_start_date": "2026-12-01", "search_status": "Active",
+        }).json()
+        posting_id = c.get("/api/postings").json()[0]["posting_id"]
+        app_id = c.post("/api/applications", json={
+            "search_id": search["search_id"], "posting_id": posting_id,
+            "application_date": "2026-12-02", "application_status": "Applied",
+        }).json()["application_id"]
+        assert c.patch(f"/api/applications/{app_id}", json={"application_status": "Interviewing"}).status_code == 200
+        assert c.post(f"/api/applications/{app_id}/interviews",
+                      json={"interview_date": "2026-12-10", "interview_time": "10:00"}).status_code == 201
+        assert c.post(f"/api/applications/{app_id}/events", json={"event_type": "Note"}).status_code == 201
+        assert c.post(f"/api/applications/{app_id}/offers", json={
+            "offer_date": "2026-12-12", "decision_deadline": "2026-12-20T17:00:00",
+            "start_date": "2027-01-11", "end_date": "2027-06-25", "offer_status": "Pending",
+        }).status_code == 201
+        assert c.put(f"/api/users/{uid}/skills/1", json={"proficiency_level": "Beginner"}).status_code == 200
+        with engine.connect() as conn:  # everything exists before the delete
+            for table in ("Interviews", "Offers", "Application_Events", "`Status History`"):
+                assert scalar(conn, f"SELECT COUNT(*) FROM {table} WHERE application_id = :a", a=app_id) >= 1, table
+        before_user1 = len(client.get("/api/applications").json())
+
+        assert c.delete("/api/me").json() == {"ok": True}
+        assert c.get("/api/me").status_code == 404
+        assert c.delete("/api/me").status_code == 404
+
+    with engine.connect() as conn:
+        for table, col, value in (("`User`", "user_id", uid), ("`Coop Search`", "user_id", uid),
+                                  ("`User Skills`", "user_id", uid), ("Applications", "application_id", app_id),
+                                  ("Interviews", "application_id", app_id), ("Offers", "application_id", app_id),
+                                  ("`Status History`", "application_id", app_id),
+                                  ("Application_Events", "application_id", app_id)):
+            assert scalar(conn, f"SELECT COUNT(*) FROM {table} WHERE {col} = :v", v=value) == 0, table
+        assert scalar(conn, "SELECT COUNT(*) FROM `Job Posting` WHERE posting_id = :p", p=posting_id) == 1
+    assert len(client.get("/api/applications").json()) == before_user1

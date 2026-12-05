@@ -1,3 +1,9 @@
+# The whole app:            docker compose up -d --build   → http://localhost:8080
+# Only what local dev needs: docker compose up -d db firebase
+#   (then run the backend with uv and the frontend with npm, see README.md)
+# Tests:                    docker compose --profile test run --rm backend-tests
+#                           docker compose --profile test run --rm e2e
+
 services:
   db:
     image: mysql:8.0
@@ -19,26 +25,108 @@ services:
       timeout: 5s
       retries: 20
 
-  # Optional: the FastAPI backend in a container.
-  #   docker compose --profile api up -d
+  # Local stand-in for Firebase Authentication (see firebase/README.md).
+  firebase:
+    build: ./firebase
+    container_name: coop-tracker-firebase
+    restart: unless-stopped
+    ports:
+      - "${FIREBASE_AUTH_PORT:-9099}:9099"   # Auth emulator
+      - "${FIREBASE_UI_PORT:-4000}:4000"     # emulator UI: accounts, verification
+    volumes:
+      - firebase-data:/data
+    stop_signal: SIGINT      # lets the emulator export accounts before it exits
+    stop_grace_period: 20s
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9099/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
   api:
-    build: ./backend
+    build:
+      context: ./backend
+      target: runtime
     container_name: coop-tracker-api
-    profiles: ["api"]
+    restart: unless-stopped
     environment:
       DB_HOST: db
       DB_PORT: 3306
       DB_NAME: tracker
       DB_USER: ${MYSQL_USER:-tracker}
       DB_PASSWORD: ${MYSQL_PASSWORD:-trackerpassword}
-      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
-      # Only for the local Auth emulator running on your machine.
-      FIREBASE_AUTH_EMULATOR_HOST: ${FIREBASE_AUTH_EMULATOR_HOST:-}
+      # The emulator by default. For a real Firebase project, set FIREBASE_PROJECT_ID
+      # in .env and FIREBASE_AUTH_EMULATOR_HOST= (empty).
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-demo-application-tracker}
+      FIREBASE_AUTH_EMULATOR_HOST: ${FIREBASE_AUTH_EMULATOR_HOST-firebase:9099}
     ports:
       - "${API_PORT:-8000}:8000"
     depends_on:
       db:
         condition: service_healthy
+      firebase:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        VITE_FIREBASE_API_KEY: ${VITE_FIREBASE_API_KEY:-demo-api-key}
+        VITE_FIREBASE_AUTH_DOMAIN: ${VITE_FIREBASE_AUTH_DOMAIN:-}
+        VITE_FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID:-demo-application-tracker}
+        VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID:-}
+        VITE_FIREBASE_AUTH_EMULATOR_URL: ${VITE_FIREBASE_AUTH_EMULATOR_URL-same-origin}
+    container_name: coop-tracker-web
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # ---- Tests (only run when asked for) ----------------------------------------
+
+  # pytest against a throwaway tracker_test database in the db container.
+  backend-tests:
+    profiles: ["test"]
+    build:
+      context: ./backend
+      target: test
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: ${MYSQL_USER:-tracker}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-trackerpassword}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpassword}
+    volumes:
+      - ./init:/init:ro   # tests build tracker_test from init/01-schema.sql
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Playwright browser tests against the running app (web + api + firebase).
+  # They sign up fresh accounts and delete them at the end.
+  e2e:
+    profiles: ["test"]
+    image: mcr.microsoft.com/playwright:v1.65.2-noble
+    working_dir: /e2e
+    environment:
+      BASE_URL: http://web
+      CI: "1"
+    volumes:
+      - ./e2e:/e2e
+      - e2e-node-modules:/e2e/node_modules
+    command: ["sh", "-c", "npm ci --no-audit --no-fund && npx playwright test"]
+    depends_on:
+      web:
+        condition: service_healthy
 
 volumes:
   db-data:
+  firebase-data:
+  e2e-node-modules:

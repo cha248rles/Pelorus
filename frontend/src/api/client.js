@@ -74,6 +74,7 @@ export const api = {
   // The signed-in account. getMe 404s until the user creates their profile.
   getMe: () => get('/me'),
   createMe: (profile) => post('/me', profile),
+  deleteMe: () => del('/me'),
 
   // Users and profile
   getUser: (userId) => get(`/users/${userId}`),

@@ -5,30 +5,21 @@ Queries are written as plain SQL (SQLAlchemy `text()`), so each endpoint's SQL c
 
 ## Run it
 
-**Requirements:** [uv](https://docs.astral.sh/uv/) and the MySQL container from the repo root (`docker compose up -d`).
+The simplest way is the whole stack in Docker: `docker compose up -d --build` from the repo root (see the root README). The API is then at http://localhost:8000/docs, and the CLIs below run with `docker compose run --rm api python -m …`.
+
+To work on the backend with hot reload (needs [uv](https://docs.astral.sh/uv/)):
 
 ```bash
+docker compose up -d db firebase      # repo root: MySQL + sign-in emulator
+docker compose stop api               # if the full stack is running (same port)
 cd backend
-uv sync                          # install dependencies into .venv
-uv run python -m app.seed --reset   # optional: regenerate sample data with today's dates
-uv run fastapi dev app/main.py   # http://localhost:8000, interactive docs at /docs
+cp .env.example .env                  # points at the emulator; edit for a real Firebase project
+uv sync                               # install dependencies into .venv
+uv run python -m app.seed --reset     # optional: regenerate sample data with today's dates
+uv run fastapi dev app/main.py        # http://localhost:8000, interactive docs at /docs
 ```
 
-Every route except `/api/health` needs a signed-in user, so set up sign-in next (below). Then point the frontend at the backend:
-
-```bash
-cd ../frontend
-cp .env.example .env.local       # set VITE_API_MODE=http and the Firebase settings
-npm run dev                      # http://localhost:5173
-```
-
-The defaults connect to `127.0.0.1:3307` as `tracker` / `trackerpassword`. To change that, copy `.env.example` to `.env`.
-
-### Without installing Python
-
-```bash
-docker compose --profile api up -d   # from the repo root: MySQL + API on port 8000
-```
+Every route except `/api/health` needs a signed-in user (see Sign-in below). The defaults connect to `127.0.0.1:3307` as `tracker` / `trackerpassword`.
 
 ## Sign-in (Firebase)
 
@@ -39,20 +30,14 @@ docker compose --profile api up -d   # from the repo root: MySQL + API on port 8
 3. The token's email must be verified. The backend finds the `User` row with that email (`User.email` is unique), so the schema needs no Firebase column.
 4. If there's no row yet, `GET /api/me` returns 404 and the frontend asks for a profile (`POST /api/me`).
 5. Every query is limited to the signed-in user's own searches, applications, interviews, events, offers and skills. Someone else's records answer 404.
+6. `DELETE /api/me` deletes the user's profile and everything that belongs to it; the frontend then deletes the Firebase account.
 
 ### Option A: local emulator (no Firebase account)
 
-The [Firebase Auth emulator](https://firebase.google.com/docs/emulator-suite) runs on your machine. It needs Node and Java 21+.
+The [Firebase Auth emulator](https://firebase.google.com/docs/emulator-suite) is the `firebase` container, which `docker compose up` starts. The "Option A" lines in `backend/.env.example` and `frontend/.env.example` point at it. Without Docker, run it with Node instead: `npx firebase-tools emulators:start --only auth --project demo-application-tracker` from the repo root (uses `firebase.json`).
 
-```bash
-# repo root (uses firebase.json)
-npx firebase-tools emulators:start --only auth --project demo-application-tracker
-```
-
-Copy the "Option A" lines from `.env.example` into `backend/.env` and from `frontend/.env.example` into `frontend/.env.local`, then restart both servers.
-
-- The emulator doesn't send email. Verification and password-reset links are printed in its terminal, and http://127.0.0.1:4000/auth lets you view, edit and verify accounts.
-- Accounts disappear when the emulator stops. Add `--import .firebase-data --export-on-exit` to keep them.
+- The emulator doesn't send email. Verification and password-reset links are in `docker compose logs firebase`, and http://localhost:4000/auth lets you view, edit and verify accounts.
+- In Docker, accounts are kept in the `firebase-data` volume. `docker compose down -v` deletes them.
 - Emulator tokens aren't signed, so the backend refuses `FIREBASE_AUTH_EMULATOR_HOST` unless the project id starts with `demo-`. Never set it in production.
 
 ### Option B: a real Firebase project
@@ -70,7 +55,8 @@ Each teammate can use the same Firebase project. The web config isn't secret, bu
 The Faker users have made-up emails. To see the sample student's data, link user 1 to the email you sign in with:
 
 ```bash
-uv run python -m app.link_account you@gmail.com            # or --user N for another profile
+docker compose run --rm api python -m app.link_account you@gmail.com   # or --user N for another profile
+uv run python -m app.link_account you@gmail.com                        # the same, outside Docker
 ```
 
 `app.seed --reset` recreates user 1 with a Faker email, so run it again after reseeding. Any other email starts a new, empty profile.
@@ -132,7 +118,8 @@ Each board loads in its own transaction, so one failure doesn't undo the others.
 ## Tests
 
 ```bash
-uv run pytest
+uv run pytest                                              # on your machine
+docker compose --profile test run --rm backend-tests      # or in Docker, from the repo root
 ```
 
 The tests create a separate `tracker_test` database from `init/01-schema.sql` (as MySQL root), seed it, and run the end-to-end API tests. `tests/test_auth.py` checks sign-in and that one user can't read or change another's data. The tests replace Firebase with a stand-in where the token is the email; the real verifier is checked against bad tokens. `tests/test_etl.py` checks the ETL rules on sample API responses and loads them twice to confirm the second run changes nothing. Your `tracker` data is never touched.

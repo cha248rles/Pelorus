@@ -42,5 +42,6 @@ export const demoBackend = {
   sendVerification: async () => {},
   reload: async () => {},
   signOut: async () => write(null),
+  deleteAccount: async () => write(null),
   getToken: async () => read()?.email ?? null,
 }

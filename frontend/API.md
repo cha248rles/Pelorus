@@ -33,6 +33,7 @@ mirror `init/01-schema.sql`. Keep the two in sync when a route changes.
 |---|---|---|---|
 | GET | `/me` | | the signed-in user's `User` row; `404` if they haven't created a profile yet |
 | POST | `/me` | `first_name, last_name, major?, graduation_year?, degree_level?, school?` | new `User` row with the account's email (`409` if one exists) |
+| DELETE | `/me` | | deletes the user's profile, searches, applications (with interviews, events, offers, history) and skills; postings stay. `{"ok": true}` |
 
 ## Users and co-op searches
 

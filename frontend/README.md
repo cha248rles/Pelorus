@@ -34,7 +34,7 @@ The dev server forwards `/api/*` to `http://localhost:8000` (change it with `API
 | `/applications/:id` | Job details, description and qualifications, skills match against your profile, interviews, events and follow-ups, offers, and a full history timeline |
 | `/upcoming` | Interviews, assessments, follow-ups and offer deadlines for the next 7–60 days, with overdue items first |
 | `/postings` | Every job posting in the database, ranked by how well it matches your skills. Click **Track** to start an application. |
-| `/profile` | Your details, skills (with proficiency and years), and co-op searches |
+| `/profile` | Your details, skills (with proficiency and years), co-op searches, and deleting your account |
 | `/login`, `/signup`, `/reset-password` | Sign in with email and password or Google, create an account, reset a password |
 
 Signed-out visitors are sent to `/login` and returned to the page they wanted afterwards. Sign-up is one form: email and password plus your name, school, major, degree, graduation year and what you're looking for. Firebase creates the account and emails a verification link; the profile details wait in the browser (`src/lib/pendingProfile.js`) and are saved, with a first co-op search, as soon as the email is verified. Accounts that arrive another way (Google sign-in, or verifying in a different browser) fill in the same details on one setup screen.
@@ -58,6 +58,10 @@ src/
 ```
 
 No UI or chart libraries: the runtime dependencies are React, React Router and the Firebase SDK (loaded only in http mode).
+
+## Docker
+
+`docker compose up -d --build` (repo root) builds the app with `Dockerfile` and serves it with nginx at http://localhost:8080. `nginx.conf` forwards `/api` to the backend container and the Firebase emulator's paths to the `firebase` container, which is why the Docker build uses `VITE_FIREBASE_AUTH_EMULATOR_URL=same-origin`. Firebase settings are build arguments; see the root `.env.example`.
 
 ## Scripts
 

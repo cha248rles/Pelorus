@@ -3,7 +3,9 @@ import { api } from '../api/client.js'
 import { IconPlus, IconTrash } from '../components/Icons.jsx'
 import RecordModal from '../components/RecordModal.jsx'
 import { ErrorBanner, Field, PageHeader, Select, Skeleton } from '../components/ui.jsx'
+import { useAuth } from '../context/AuthContext.jsx'
 import { useSession } from '../context/SessionContext.jsx'
+import { authErrorMessage } from '../lib/authConfig.js'
 import { useToast } from '../context/ToastContext.jsx'
 import { PROFICIENCY_LEVELS, SEARCH_STATUSES, SEARCH_TYPES } from '../lib/constants.js'
 import { formatDate, plural, todayISO } from '../lib/format.js'
@@ -29,7 +31,10 @@ export default function Profile() {
           {user ? <UserForm user={user} onSaved={() => { refresh(); toast.success('Profile saved') }} /> : <div className="card card-pad"><Skeleton height={200} /></div>}
           <Searches searches={searches} userId={userId} onChanged={refresh} onSelect={setSearchId} />
         </div>
-        <Skills userId={userId} />
+        <div className="stack">
+          <Skills userId={userId} />
+          <DeleteAccount />
+        </div>
       </div>
     </>
   )
@@ -228,6 +233,54 @@ function Skills({ userId }) {
           ))}
         </tbody>
       </table>
+    </section>
+  )
+}
+
+function DeleteAccount() {
+  const auth = useAuth()
+  const { user, searches } = useSession()
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState(null)
+  const total = searches.reduce((n, s) => n + (s.application_count ?? 0), 0)
+
+  async function onDelete() {
+    const typed = prompt(
+      `This permanently deletes your profile, ${plural(searches.length, 'co-op search', 'co-op searches')} and ${plural(total, 'application')}, `
+      + `and your sign-in account. Job postings stay.\n\nType your email (${user.email}) to confirm.`,
+    )
+    if (typed === null) return
+    if (typed.trim().toLowerCase() !== user.email.toLowerCase()) {
+      setErr("That doesn't match your email, so nothing was deleted.")
+      return
+    }
+    setBusy(true)
+    setErr(null)
+    try {
+      await api.deleteMe()
+      // The data is gone; now remove the sign-in account (this also signs out).
+      try {
+        await auth.deleteAccount()
+      } catch (e) {
+        await auth.signOut()
+        if (e.code !== 'auth/requires-recent-login') throw e
+      }
+    } catch (e) {
+      setErr(authErrorMessage(e) ?? e.message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="card card-pad">
+      <h2 style={{ marginBottom: 6 }}>Delete account</h2>
+      <p className="muted small" style={{ marginBottom: 12 }}>
+        Permanently deletes your profile, co-op searches, applications, interviews and offers, and your sign-in account.
+      </p>
+      {err && <p className="form-error" role="alert" style={{ marginBottom: 10 }}>{err}</p>}
+      <button className="btn btn-danger" onClick={onDelete} disabled={busy || !user}>
+        <IconTrash /> {busy ? 'Deleting…' : 'Delete my account'}
+      </button>
     </section>
   )
 }

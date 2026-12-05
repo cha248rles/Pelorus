@@ -59,6 +59,7 @@ export function AuthProvider({ children }) {
     sendVerification: backend && call('sendVerification'),
     reload: backend && call('reload'),
     signOut: backend && call('signOut'),
+    deleteAccount: backend && call('deleteAccount'),
   }), [status, account, loadError, expired, backend, call])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
