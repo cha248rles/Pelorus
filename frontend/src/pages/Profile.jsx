@@ -49,7 +49,7 @@ function UserForm({ user, onSaved }) {
     setErr(null)
     try {
       await api.updateUser(user.user_id, {
-        first_name: v.first_name, last_name: v.last_name, email: v.email, major: v.major,
+        first_name: v.first_name, last_name: v.last_name, major: v.major,
         graduation_year: v.graduation_year ? Number(v.graduation_year) : null, degree_level: v.degree_level, school: v.school,
       })
       onSaved()
@@ -66,7 +66,10 @@ function UserForm({ user, onSaved }) {
       <div className="form-grid">
         <Field label="First name" required><input className="input" required value={v.first_name ?? ''} onChange={set('first_name')} /></Field>
         <Field label="Last name" required><input className="input" required value={v.last_name ?? ''} onChange={set('last_name')} /></Field>
-        <Field label="Email" required className="span-2"><input className="input" type="email" required value={v.email ?? ''} onChange={set('email')} /></Field>
+        <Field label="Email" className="span-2">
+          <input className="input" type="email" value={v.email ?? ''} readOnly aria-describedby="email-help" />
+          <span id="email-help" className="small muted">This is the email you sign in with, so it can&apos;t be changed here.</span>
+        </Field>
         <Field label="School" className="span-2"><input className="input" value={v.school ?? ''} onChange={set('school')} /></Field>
         <Field label="Major"><input className="input" value={v.major ?? ''} onChange={set('major')} /></Field>
         <Field label="Degree"><Select value={v.degree_level ?? ''} onChange={set('degree_level')} placeholder="—" options={["Bachelor's", "Master's", 'PhD', 'Associate']} /></Field>

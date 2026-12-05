@@ -1,1 +1,5 @@
 .env
+
+# Firebase emulator logs
+firebase-debug.log
+ui-debug.log

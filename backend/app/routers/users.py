@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import Connection
 
+from app.auth import current_user, own_search, own_user
 from app.db import execute, fetch_all, fetch_one, get_db, update_columns
 from app.schemas import SearchCreate, SearchUpdate, SkillCreate, UserSkillSet, UserUpdate
 
@@ -19,19 +20,16 @@ def _user_or_404(conn: Connection, user_id: int) -> dict:
 # Users ------------------------------------------------------------------------
 
 @router.get("/users/{user_id}")
-def get_user(user_id: int, conn: Connection = Depends(get_db)):
+def get_user(user_id: int, conn: Connection = Depends(get_db), me: dict = Depends(current_user)):
+    own_user(user_id, me)
     return _user_or_404(conn, user_id)
 
 
 @router.patch("/users/{user_id}")
-def update_user(user_id: int, body: UserUpdate, conn: Connection = Depends(get_db)):
-    _user_or_404(conn, user_id)
+def update_user(user_id: int, body: UserUpdate, conn: Connection = Depends(get_db), me: dict = Depends(current_user)):
+    # The email links the profile to the Firebase account, so it can't be changed here.
+    own_user(user_id, me)
     changes = body.changes()
-    if "email" in changes:
-        taken = fetch_one(conn, "SELECT user_id FROM `User` WHERE email = :email AND user_id <> :id",
-                          email=changes["email"], id=user_id)
-        if taken:
-            raise HTTPException(409, "That email is already in use")
     update_columns(conn, "User", "user_id", user_id, changes)
     return _user_or_404(conn, user_id)
 
@@ -46,8 +44,8 @@ SEARCH_WITH_COUNT = """
 
 
 @router.get("/users/{user_id}/searches")
-def list_searches(user_id: int, conn: Connection = Depends(get_db)):
-    _user_or_404(conn, user_id)
+def list_searches(user_id: int, conn: Connection = Depends(get_db), me: dict = Depends(current_user)):
+    own_user(user_id, me)
     return fetch_all(conn, SEARCH_WITH_COUNT + """
         WHERE cs.user_id = :id
         GROUP BY cs.search_id
@@ -56,8 +54,8 @@ def list_searches(user_id: int, conn: Connection = Depends(get_db)):
 
 
 @router.post("/users/{user_id}/searches", status_code=201)
-def create_search(user_id: int, body: SearchCreate, conn: Connection = Depends(get_db)):
-    _user_or_404(conn, user_id)
+def create_search(user_id: int, body: SearchCreate, conn: Connection = Depends(get_db), me: dict = Depends(current_user)):
+    own_user(user_id, me)
     result = execute(conn, """
         INSERT INTO `Coop Search`
             (user_id, coop_number, search_type, search_start_date, search_status, search_end_date)
@@ -67,9 +65,8 @@ def create_search(user_id: int, body: SearchCreate, conn: Connection = Depends(g
 
 
 @router.patch("/searches/{search_id}")
-def update_search(search_id: int, body: SearchUpdate, conn: Connection = Depends(get_db)):
-    if not fetch_one(conn, "SELECT search_id FROM `Coop Search` WHERE search_id = :id", id=search_id):
-        raise HTTPException(404, "Search not found")
+def update_search(search_id: int, body: SearchUpdate, conn: Connection = Depends(get_db), me: dict = Depends(current_user)):
+    own_search(conn, search_id, me)
     update_columns(conn, "Coop Search", "search_id", search_id, body.changes())
     return fetch_one(conn, "SELECT * FROM `Coop Search` WHERE search_id = :id", id=search_id)
 
@@ -77,12 +74,12 @@ def update_search(search_id: int, body: SearchUpdate, conn: Connection = Depends
 # Skills -----------------------------------------------------------------------
 
 @router.get("/skills", tags=["skills"])
-def list_skills(conn: Connection = Depends(get_db)):
+def list_skills(conn: Connection = Depends(get_db), _: dict = Depends(current_user)):
     return fetch_all(conn, "SELECT * FROM Skills ORDER BY skill_name")
 
 
 @router.post("/skills", tags=["skills"])
-def create_skill(body: SkillCreate, conn: Connection = Depends(get_db)):
+def create_skill(body: SkillCreate, conn: Connection = Depends(get_db), _: dict = Depends(current_user)):
     # Skill names are unique; reuse the existing row if the name is already there.
     existing = fetch_one(conn, "SELECT * FROM Skills WHERE LOWER(skill_name) = LOWER(:name)", name=body.skill_name)
     if existing:
@@ -100,13 +97,15 @@ USER_SKILLS = """
 
 
 @router.get("/users/{user_id}/skills", tags=["skills"])
-def list_user_skills(user_id: int, conn: Connection = Depends(get_db)):
+def list_user_skills(user_id: int, conn: Connection = Depends(get_db), me: dict = Depends(current_user)):
+    own_user(user_id, me)
     return fetch_all(conn, USER_SKILLS + " WHERE us.user_id = :id ORDER BY s.skill_name", id=user_id)
 
 
 @router.put("/users/{user_id}/skills/{skill_id}", tags=["skills"])
-def set_user_skill(user_id: int, skill_id: int, body: UserSkillSet, conn: Connection = Depends(get_db)):
-    _user_or_404(conn, user_id)
+def set_user_skill(user_id: int, skill_id: int, body: UserSkillSet, conn: Connection = Depends(get_db),
+                   me: dict = Depends(current_user)):
+    own_user(user_id, me)
     if not fetch_one(conn, "SELECT skill_id FROM Skills WHERE skill_id = :id", id=skill_id):
         raise HTTPException(404, "Skill not found")
     changes = body.changes()
@@ -122,6 +121,7 @@ def set_user_skill(user_id: int, skill_id: int, body: UserSkillSet, conn: Connec
 
 
 @router.delete("/users/{user_id}/skills/{skill_id}", tags=["skills"])
-def remove_user_skill(user_id: int, skill_id: int, conn: Connection = Depends(get_db)):
+def remove_user_skill(user_id: int, skill_id: int, conn: Connection = Depends(get_db), me: dict = Depends(current_user)):
+    own_user(user_id, me)
     execute(conn, "DELETE FROM `User Skills` WHERE user_id = :u AND skill_id = :s", u=user_id, s=skill_id)
     return {"ok": True}

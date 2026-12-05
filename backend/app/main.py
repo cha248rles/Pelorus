@@ -12,7 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from app.db import engine
-from app.routers import analytics, applications, postings, users
+from app.routers import analytics, applications, me, postings, users
 
 app = FastAPI(
     title="Application Tracker API",
@@ -29,7 +29,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for router in (users.router, postings.router, applications.router, analytics.router):
+for router in (me.router, users.router, postings.router, applications.router, analytics.router):
     app.include_router(router, prefix="/api")
 
 

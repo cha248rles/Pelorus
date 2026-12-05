@@ -31,6 +31,9 @@ services:
       DB_NAME: tracker
       DB_USER: ${MYSQL_USER:-tracker}
       DB_PASSWORD: ${MYSQL_PASSWORD:-trackerpassword}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
+      # Only for the local Auth emulator running on your machine.
+      FIREBASE_AUTH_EMULATOR_HOST: ${FIREBASE_AUTH_EMULATOR_HOST:-}
     ports:
       - "${API_PORT:-8000}:8000"
     depends_on:

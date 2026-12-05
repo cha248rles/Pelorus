@@ -3,9 +3,10 @@ upcoming deadlines, and recent activity. The aggregation happens in SQL."""
 
 from datetime import date, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import Connection
 
+from app.auth import current_user, own_search
 from app.db import fetch_all, fetch_one, get_db
 
 router = APIRouter(tags=["analytics"])
@@ -13,18 +14,14 @@ router = APIRouter(tags=["analytics"])
 STATUSES = ["Applied", "Online Assessment", "Interviewing", "Offer", "Rejected"]
 
 
-def _require_search(conn: Connection, search_id: int) -> None:
-    if not fetch_one(conn, "SELECT 1 FROM `Coop Search` WHERE search_id = :id", id=search_id):
-        raise HTTPException(404, "Search not found")
-
-
 def _ratio(n: int, d: int) -> float | None:
     return n / d if d else None
 
 
 @router.get("/searches/{search_id}/stats")
-def search_stats(search_id: int, conn: Connection = Depends(get_db)):
-    _require_search(conn, search_id)
+def search_stats(search_id: int, conn: Connection = Depends(get_db),
+        me: dict = Depends(current_user)):
+    own_search(conn, search_id, me)
     p = {"sid": search_id}
 
     total = fetch_one(conn, "SELECT COUNT(*) AS n FROM Applications WHERE search_id = :sid", **p)["n"]
@@ -106,9 +103,10 @@ def search_stats(search_id: int, conn: Connection = Depends(get_db)):
 
 
 @router.get("/searches/{search_id}/upcoming")
-def upcoming(search_id: int, days: int = Query(30, ge=1, le=366), conn: Connection = Depends(get_db)):
+def upcoming(search_id: int, days: int = Query(30, ge=1, le=366), conn: Connection = Depends(get_db),
+        me: dict = Depends(current_user)):
     """Scheduled interviews, open events (incl. overdue) and pending offer deadlines."""
-    _require_search(conn, search_id)
+    own_search(conn, search_id, me)
     today = date.today()
     p = {"sid": search_id, "start": today, "end": today + timedelta(days=days)}
     context = """
@@ -151,8 +149,9 @@ def upcoming(search_id: int, days: int = Query(30, ge=1, le=366), conn: Connecti
 
 
 @router.get("/searches/{search_id}/activity")
-def activity(search_id: int, limit: int = Query(10, ge=1, le=100), conn: Connection = Depends(get_db)):
-    _require_search(conn, search_id)
+def activity(search_id: int, limit: int = Query(10, ge=1, le=100), conn: Connection = Depends(get_db),
+        me: dict = Depends(current_user)):
+    own_search(conn, search_id, me)
     return fetch_all(conn, """
         SELECT sh.*, c.company_name, jp.job_title
         FROM `Status History` sh

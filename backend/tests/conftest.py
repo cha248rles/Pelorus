@@ -58,9 +58,55 @@ def database():
     engine.dispose()
 
 
+def _fake_identity():
+    """Stand-in for Firebase in tests: the bearer token is just the user's email.
+    "unverified:<email>" acts like an account whose email isn't verified yet."""
+    from fastapi import Depends, HTTPException
+
+    from app.auth import Identity, _bearer
+
+    def identity(creds=Depends(_bearer)):
+        if creds is None:
+            raise HTTPException(401, "Sign in first")
+        token = creds.credentials
+        if token.startswith("unverified:"):
+            raise HTTPException(403, "Verify your email address first")
+        return Identity(uid=f"uid-{token}", email=token.lower())
+
+    return identity
+
+
+def auth(email: str) -> dict:
+    return {"Authorization": f"Bearer {email}"}
+
+
 @pytest.fixture(scope="session")
-def client(database):
+def user1_email(database):
+    from app.db import engine, scalar
+
+    with engine.connect() as conn:
+        return scalar(conn, "SELECT email FROM `User` WHERE user_id = 1")
+
+
+@pytest.fixture(scope="session")
+def app(database):
+    from app.auth import identity
     from app.main import app
 
+    app.dependency_overrides[identity] = _fake_identity()
+    yield app
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture(scope="session")
+def client(app, user1_email):
+    """Signed in as user 1, the sample student."""
+    with TestClient(app, headers=auth(user1_email)) as c:
+        yield c
+
+
+@pytest.fixture(scope="session")
+def anon(app):
+    """Not signed in."""
     with TestClient(app) as c:
         yield c

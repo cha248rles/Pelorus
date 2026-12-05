@@ -120,6 +120,9 @@ const QUALIFICATION = (skills) =>
   `Currently enrolled in a Bachelor's or Master's program in Computer Science, Data Science, or a related field. ` +
   `Experience with ${skills.slice(0, -1).join(', ')} and ${skills.at(-1)}. Available for a full co-op cycle.`
 
+/** The sample student's email. Signing in with it in sample-data mode shows their data. */
+export const SAMPLE_STUDENT_EMAIL = 'jordan.rivera@example.edu'
+
 export function buildSeed(today) {
   const rand = mulberry32(3200)
   const pick = (arr) => arr[Math.floor(rand() * arr.length)]
@@ -147,7 +150,7 @@ export function buildSeed(today) {
     user_id: 1,
     first_name: 'Jordan',
     last_name: 'Rivera',
-    email: 'jordan.rivera@example.edu',
+    email: SAMPLE_STUDENT_EMAIL,
     major: 'Computer Science',
     graduation_year: 2028,
     degree_level: "Bachelor's",

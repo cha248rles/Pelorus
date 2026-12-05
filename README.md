@@ -13,6 +13,7 @@ Students in co-op programs apply through many different portals, such as Greenho
 | Frontend | React + Vite (JavaScript) |
 | Backend | Python + FastAPI |
 | Database | MySQL 8.0 |
+| Sign-in | Firebase Authentication |
 | Infrastructure | Docker Compose, GitHub |
 | Data | Job board APIs (such as Greenhouse), an ETL pipeline, and synthetic test data generated with Faker |
 
@@ -21,14 +22,17 @@ Students in co-op programs apply through many different portals, such as Greenho
 ```mermaid
 flowchart TD
     U[User] --> FE["Frontend<br/>React + Vite"]
-    FE -- "HTTP / JSON" --> BE["Backend<br/>Python + FastAPI"]
+    FE -- "sign in" --> FB["Firebase Authentication"]
+    FE -- "HTTP / JSON + ID token" --> BE["Backend<br/>Python + FastAPI"]
+    BE -. "verify token" .-> FB
     BE -- "SQL queries" --> DB[("MySQL database")]
     API["External job board APIs<br/>Greenhouse, Lever, Ashby"] -- "ETL: clean and standardize" --> BE
 ```
 
 1. The backend pulls job postings from external APIs, standardizes the different data formats, and stores them in MySQL.
-2. User actions in the frontend (search, track, update) are sent to the backend as API requests.
-3. The backend runs SQL queries and returns the results for the frontend to display.
+2. Users sign in with Firebase (email and password, or Google). The frontend sends Firebase's ID token with each request, and the backend verifies it and only returns that user's data.
+3. User actions in the frontend (search, track, update) are sent to the backend as API requests.
+4. The backend runs SQL queries and returns the results for the frontend to display.
 
 When an API needs permission to use, the project falls back to manually entered records and synthetic data made with Python's Faker library.
 
@@ -51,6 +55,7 @@ When an API needs permission to use, the project falls back to manually entered 
 - [x] FastAPI backend, with an end-to-end test suite
 - [x] ETL pipeline for job board APIs (`backend/etl/`: Greenhouse, Lever and Ashby)
 - [x] React frontend and analytics views
+- [x] Sign-in with Firebase Authentication (email/password and Google), with each user's data kept private
 
 ## Database design
 
@@ -152,11 +157,19 @@ uv run fastapi dev app/main.py
 # Frontend: http://localhost:5173 (in a second terminal)
 cd frontend
 npm install
-echo "VITE_API_MODE=http" > .env.local
+cp .env.example .env.local          # set VITE_API_MODE=http
 npm run dev
 ```
 
-Without `VITE_API_MODE=http`, the frontend runs on its own built-in sample data, so it can be developed without the backend. If you don't want to install Python, `docker compose --profile api up -d` runs the backend in a container.
+**Sign-in** uses Firebase Authentication. For local development, run the Firebase Auth emulator (no Firebase account needed) from the repo root:
+
+```bash
+npx firebase-tools emulators:start --only auth --project demo-application-tracker
+```
+
+Copy the emulator settings from `backend/.env.example` to `backend/.env` and from `frontend/.env.example` to `frontend/.env.local`. To use a real Firebase project instead, or to sign in as the sample student, see [Sign-in in the backend README](backend/README.md#sign-in-firebase).
+
+Without `VITE_API_MODE=http`, the frontend runs on its own built-in sample data with simulated sign-in, so it can be developed without the backend. If you don't want to install Python, `docker compose --profile api up -d` runs the backend in a container.
 
 More detail: [`backend/README.md`](backend/README.md), [`frontend/README.md`](frontend/README.md), and the API contract in [`frontend/API.md`](frontend/API.md).
 
@@ -165,6 +178,7 @@ More detail: [`backend/README.md`](backend/README.md), [`frontend/README.md`](fr
 ```
 coop-tracker-db/
 ├── docker-compose.yml   # MySQL 8.0 service, data volume, healthcheck
+├── firebase.json        # Firebase Auth emulator settings (local sign-in)
 ├── .env.example         # Configurable credentials and port
 ├── init/
 │   ├── 01-schema.sql    # Database schema (runs automatically)

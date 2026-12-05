@@ -12,6 +12,15 @@ export class ApiError extends Error {
   }
 }
 
+// The auth provider plugs in here: a function returning the current Firebase
+// ID token, and a callback for when the backend says the session is no good.
+let getToken = async () => null
+let onUnauthorized = () => {}
+export function configureAuth(options) {
+  getToken = options.getToken
+  onUnauthorized = options.onUnauthorized
+}
+
 function cleanQuery(query = {}) {
   return Object.fromEntries(
     Object.entries(query).filter(([, v]) => v !== undefined && v !== null && v !== ''),
@@ -20,19 +29,23 @@ function cleanQuery(query = {}) {
 
 async function request(method, path, { query, body } = {}) {
   const q = cleanQuery(query)
+  const token = await getToken()
   if (API_MODE === 'mock') {
     const { handle } = await import('./mock/server.js')
     try {
-      return await handle(method, path, { query: q, body })
+      return await handle(method, path, { query: q, body, token })
     } catch (err) {
       throw new ApiError(err.status ?? 500, err.message)
     }
   }
 
   const qs = new URLSearchParams(q).toString()
+  const headers = {}
+  if (body) headers['Content-Type'] = 'application/json'
+  if (token) headers.Authorization = `Bearer ${token}`
   const res = await fetch(`${BASE}${path}${qs ? `?${qs}` : ''}`, {
     method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    headers,
     body: body ? JSON.stringify(body) : undefined,
   })
   if (!res.ok) {
@@ -45,6 +58,7 @@ async function request(method, path, { query, body } = {}) {
     } catch {
       // Body wasn't JSON; keep the status text.
     }
+    if (res.status === 401) onUnauthorized(message)
     throw new ApiError(res.status, message)
   }
   return res.status === 204 ? null : res.json()
@@ -57,6 +71,10 @@ const put = (path, body) => request('PUT', path, { body })
 const del = (path) => request('DELETE', path)
 
 export const api = {
+  // The signed-in account. getMe 404s until the user creates their profile.
+  getMe: () => get('/me'),
+  createMe: (profile) => post('/me', profile),
+
   // Users and profile
   getUser: (userId) => get(`/users/${userId}`),
   updateUser: (userId, changes) => patch(`/users/${userId}`, changes),

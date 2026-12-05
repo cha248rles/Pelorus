@@ -18,14 +18,28 @@ mirror `init/01-schema.sql`. Keep the two in sync when a route changes.
 - Errors: return a non-2xx status with FastAPI's usual `{"detail": "message"}`.
   The message is shown to the user. Use `404` for missing rows, `409` for duplicates, `422` for bad input.
 - `PATCH` bodies contain only the fields being changed.
-- There is no login yet; the frontend acts as `user_id = 1`.
+- **Sign-in:** every route except `GET /health` needs `Authorization: Bearer <Firebase ID token>`.
+  The backend verifies the token and finds the `User` row with the token's (verified) email.
+  - `401`: no token, or it's invalid or expired. The frontend signs the user out.
+  - `403`: the email isn't verified, the account has no profile yet (`"No profile for this account yet"`),
+    or a `/users/{user_id}` route names someone else.
+  - Searches, applications, interviews, events and offers that belong to another user answer `404`,
+    as if they didn't exist. Companies, platforms, postings and skills are shared by everyone.
+- In mock mode the "token" is the demo account's email (see `src/lib/demoAuth.js`).
+
+## The signed-in account
+
+| Method | Path | Body / query | Returns |
+|---|---|---|---|
+| GET | `/me` | | the signed-in user's `User` row; `404` if they haven't created a profile yet |
+| POST | `/me` | `first_name, last_name, major?, graduation_year?, degree_level?, school?` | new `User` row with the account's email (`409` if one exists) |
 
 ## Users and co-op searches
 
 | Method | Path | Body / query | Returns |
 |---|---|---|---|
 | GET | `/users/{user_id}` | | `User` row |
-| PATCH | `/users/{user_id}` | any `User` columns except `user_id` | updated `User` (409 if email taken) |
+| PATCH | `/users/{user_id}` | any `User` columns except `user_id` and `email` (the email comes from the sign-in account; it is ignored) | updated `User` |
 | GET | `/users/{user_id}/searches` | | `Coop Search` rows + `application_count`, newest `coop_number` first |
 | POST | `/users/{user_id}/searches` | `coop_number, search_type, search_start_date, search_status, search_end_date?` | new row |
 | PATCH | `/searches/{search_id}` | any `Coop Search` columns | updated row |
@@ -47,14 +61,14 @@ mirror `init/01-schema.sql`. Keep the two in sync when a route changes.
 | GET | `/companies` | | all `Company` rows, sorted by name |
 | POST | `/companies` | `company_name, industry, company_website?` | new row |
 | GET | `/platforms` | | all `Platform` rows |
-| GET | `/postings` | query: `user_id?, q?, work_arrangement?, company_id?` | see **Posting** below, newest `date_posted` first |
+| GET | `/postings` | query: `q?, work_arrangement?, company_id?` | see **Posting** below, newest `date_posted` first |
 | GET | `/postings/{posting_id}` | | **Posting** |
 | POST | `/postings` | every NOT NULL `Job Posting` column, plus optional `skills: [{skill_id, requirement_type, minimum_proficiency?}]` | **Posting** |
 
 **Posting** = `Job Posting` JOIN `Company` JOIN `Platform`:
 all `Job Posting` columns + `company_name, industry, company_website, platform_name`
 + `skills: [{skill_id, skill_name, skill_category, requirement_type, minimum_proficiency}]`.
-When `user_id` is given, also `application_id`: the id of that user's application to this posting (any of their searches), else `null`.
+`GET /postings` also returns `application_id`: the signed-in user's application to this posting (any of their searches), else `null`.
 `q` matches `job_title`, `company_name` or `location` (case-insensitive substring).
 
 ## Applications

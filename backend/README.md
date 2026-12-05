@@ -14,11 +14,11 @@ uv run python -m app.seed --reset   # optional: regenerate sample data with toda
 uv run fastapi dev app/main.py   # http://localhost:8000, interactive docs at /docs
 ```
 
-Then point the frontend at it:
+Every route except `/api/health` needs a signed-in user, so set up sign-in next (below). Then point the frontend at the backend:
 
 ```bash
 cd ../frontend
-echo "VITE_API_MODE=http" > .env.local
+cp .env.example .env.local       # set VITE_API_MODE=http and the Firebase settings
 npm run dev                      # http://localhost:5173
 ```
 
@@ -29,6 +29,51 @@ The defaults connect to `127.0.0.1:3307` as `tracker` / `trackerpassword`. To ch
 ```bash
 docker compose --profile api up -d   # from the repo root: MySQL + API on port 8000
 ```
+
+## Sign-in (Firebase)
+
+[Firebase Authentication](https://firebase.google.com/docs/auth) handles accounts: email and password, Google sign-in, email verification and password resets. The backend never sees a password.
+
+1. The frontend signs in with the Firebase SDK and sends the user's ID token with every request (`Authorization: Bearer …`).
+2. `app/auth.py` verifies the token with `firebase-admin`. It only needs the project id, not a service account.
+3. The token's email must be verified. The backend finds the `User` row with that email (`User.email` is unique), so the schema needs no Firebase column.
+4. If there's no row yet, `GET /api/me` returns 404 and the frontend asks for a profile (`POST /api/me`).
+5. Every query is limited to the signed-in user's own searches, applications, interviews, events, offers and skills. Someone else's records answer 404.
+
+### Option A: local emulator (no Firebase account)
+
+The [Firebase Auth emulator](https://firebase.google.com/docs/emulator-suite) runs on your machine. It needs Node and Java 21+.
+
+```bash
+# repo root (uses firebase.json)
+npx firebase-tools emulators:start --only auth --project demo-application-tracker
+```
+
+Copy the "Option A" lines from `.env.example` into `backend/.env` and from `frontend/.env.example` into `frontend/.env.local`, then restart both servers.
+
+- The emulator doesn't send email. Verification and password-reset links are printed in its terminal, and http://127.0.0.1:4000/auth lets you view, edit and verify accounts.
+- Accounts disappear when the emulator stops. Add `--import .firebase-data --export-on-exit` to keep them.
+- Emulator tokens aren't signed, so the backend refuses `FIREBASE_AUTH_EMULATOR_HOST` unless the project id starts with `demo-`. Never set it in production.
+
+### Option B: a real Firebase project
+
+1. Create a project at https://console.firebase.google.com (Google Analytics isn't needed).
+2. **Build → Authentication → Get started**, then on **Sign-in method** enable **Email/Password** and **Google**.
+3. **Project settings → Your apps → Web (`</>`)**: register an app and copy `apiKey`, `authDomain`, `projectId` and `appId` into `frontend/.env.local` (the "Option B" lines in `.env.example`, without the emulator line).
+4. In `backend/.env`, set `FIREBASE_PROJECT_ID` to the project id and remove `FIREBASE_AUTH_EMULATOR_HOST`.
+5. When you deploy, add the site's domain under **Authentication → Settings → Authorized domains**. `localhost` is already there.
+
+Each teammate can use the same Firebase project. The web config isn't secret, but `.env.local` stays out of git anyway.
+
+### Signing in as the sample student
+
+The Faker users have made-up emails. To see the sample student's data, link user 1 to the email you sign in with:
+
+```bash
+uv run python -m app.link_account you@gmail.com            # or --user N for another profile
+```
+
+`app.seed --reset` recreates user 1 with a Faker email, so run it again after reseeding. Any other email starts a new, empty profile.
 
 ## Sample data (Faker)
 
@@ -90,17 +135,20 @@ Each board loads in its own transaction, so one failure doesn't undo the others.
 uv run pytest
 ```
 
-The tests create a separate `tracker_test` database from `init/01-schema.sql` (as MySQL root), seed it, and run 22 end-to-end API tests. `tests/test_etl.py` checks the ETL rules on sample API responses and loads them twice to confirm the second run changes nothing. Your `tracker` data is never touched.
+The tests create a separate `tracker_test` database from `init/01-schema.sql` (as MySQL root), seed it, and run the end-to-end API tests. `tests/test_auth.py` checks sign-in and that one user can't read or change another's data. The tests replace Firebase with a stand-in where the token is the email; the real verifier is checked against bad tokens. `tests/test_etl.py` checks the ETL rules on sample API responses and loads them twice to confirm the second run changes nothing. Your `tracker` data is never touched.
 
 ## Layout
 
 ```
 app/
 ├── main.py              # FastAPI app, /api prefix, CORS, MySQL error → HTTP error mapping
+├── auth.py              # Firebase ID token check, current user, ownership checks
+├── link_account.py      # python -m app.link_account EMAIL: sign in as an existing profile
 ├── db.py                # connection pool, one transaction per request, SQL helpers
 ├── schemas.py           # Pydantic request bodies (column names = MySQL columns)
 ├── seed.py              # sample data generator
 └── routers/
+    ├── me.py            # GET/POST /me: the signed-in user's profile
     ├── users.py         # users, co-op searches, skills
     ├── postings.py      # companies, platforms, job postings
     ├── applications.py  # applications, interviews, events, offers

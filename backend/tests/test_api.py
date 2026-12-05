@@ -42,18 +42,16 @@ def test_user_and_searches(client):
     assert searches[0]["application_count"] == 34
 
 
-def test_missing_user_is_404(client):
-    r = client.get("/api/users/999")
-    assert r.status_code == 404
-    assert r.json()["detail"] == "User not found"
+def test_other_users_are_403(client):
+    assert client.get("/api/users/2").status_code == 403
+    assert client.get("/api/users/999").status_code == 403
 
 
-def test_update_user_and_duplicate_email(client):
-    r = client.patch("/api/users/1", json={"major": "Data Science"})
-    assert r.status_code == 200 and r.json()["major"] == "Data Science"
-    other_email = client.get("/api/users/2").json()["email"]
-    r = client.patch("/api/users/1", json={"email": other_email})
-    assert r.status_code == 409
+def test_update_user_keeps_email(client, user1_email):
+    # The email links the profile to the Firebase account, so PATCH ignores it.
+    r = client.patch("/api/users/1", json={"major": "Data Science", "email": "someone@else.com"})
+    assert r.status_code == 200
+    assert r.json()["major"] == "Data Science" and r.json()["email"] == user1_email
 
 
 def test_create_and_update_search(client):

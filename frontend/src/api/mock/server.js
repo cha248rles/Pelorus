@@ -138,15 +138,31 @@ const route = (method, pattern, handler) => {
   routes.push({ method, re, keys, handler })
 }
 
+// The signed-in account ---------------------------------------------------
+// In sample-data mode the "token" is just the demo account's email (see lib/demoAuth.js).
+const findByEmail = (email) => db.User.find((u) => u.email.toLowerCase() === String(email).toLowerCase())
+
+route('GET', '/me', (_, __, ___, email) => findByEmail(email) ?? notFound('Profile'))
+
+route('POST', '/me', (_, body, __, email) => {
+  if (findByEmail(email)) throw new ApiError(409, 'This account already has a profile')
+  requireFields(body, ['first_name', 'last_name'])
+  const u = {
+    user_id: nextId('User', 'user_id'),
+    email: String(email).toLowerCase(),
+    ...pickFields(body, ['first_name', 'last_name', 'major', 'graduation_year', 'degree_level', 'school']),
+  }
+  db.User.push(u)
+  return u
+})
+
 // Users ------------------------------------------------------------------
 route('GET', '/users/:id', ({ id }) => db.User.find((u) => u.user_id === id) ?? notFound('User'))
 
 route('PATCH', '/users/:id', ({ id }, body) => {
   const u = db.User.find((x) => x.user_id === id) ?? notFound('User')
-  const changes = pickFields(body, ['first_name', 'last_name', 'email', 'major', 'graduation_year', 'degree_level', 'school'])
-  if (changes.email && db.User.some((x) => x.email === changes.email && x.user_id !== id)) {
-    throw new ApiError(409, 'That email is already in use')
-  }
+  // The email comes from the sign-in account, so it can't be changed here.
+  const changes = pickFields(body, ['first_name', 'last_name', 'major', 'graduation_year', 'degree_level', 'school'])
   Object.assign(u, changes)
   return u
 })
@@ -524,7 +540,7 @@ route('GET', '/searches/:id/activity', ({ id }, _, q) => {
 
 const LATENCY_MS = 120
 
-export async function handle(method, path, { query = {}, body } = {}) {
+export async function handle(method, path, { query = {}, body, token } = {}) {
   await new Promise((r) => setTimeout(r, LATENCY_MS))
   for (const r of routes) {
     if (r.method !== method) continue
@@ -534,7 +550,7 @@ export async function handle(method, path, { query = {}, body } = {}) {
     // Work on a copy so a failed request leaves the saved data untouched.
     const snapshot = JSON.stringify(db)
     try {
-      const result = r.handler(params, body ?? {}, query)
+      const result = r.handler(params, body ?? {}, query, token)
       if (method !== 'GET') persist()
       return structuredClone(result)
     } catch (err) {

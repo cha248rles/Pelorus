@@ -28,9 +28,19 @@ class Body(BaseModel):
 class UserUpdate(Body):
     first_name: str | None = Field(None, min_length=1, max_length=100)
     last_name: str | None = Field(None, min_length=1, max_length=100)
-    email: str | None = Field(None, min_length=3, max_length=150)
     major: str | None = Field(None, max_length=45)
     graduation_year: int | None = None
+    degree_level: str | None = Field(None, max_length=45)
+    school: str | None = Field(None, max_length=100)
+
+
+class ProfileCreate(Body):
+    """A new user's profile. The email comes from their Firebase account."""
+
+    first_name: str = Field(min_length=1, max_length=100)
+    last_name: str = Field(min_length=1, max_length=100)
+    major: str | None = Field(None, max_length=45)
+    graduation_year: int | None = Field(None, ge=1950, le=2100)
     degree_level: str | None = Field(None, max_length=45)
     school: str | None = Field(None, max_length=100)
 

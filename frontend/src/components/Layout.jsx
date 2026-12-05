@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { API_MODE, resetSampleData } from '../api/client.js'
+import { useAuth } from '../context/AuthContext.jsx'
 import { useSession } from '../context/SessionContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 import {
-  IconBriefcase, IconCalendar, IconDashboard, IconList, IconMenu, IconMoon, IconRefresh, IconSun, IconUser,
+  IconBriefcase, IconCalendar, IconDashboard, IconList, IconLogOut, IconMenu, IconMoon, IconRefresh, IconSun, IconUser,
 } from './Icons.jsx'
 
 const NAV = [
@@ -30,7 +31,7 @@ function useTheme() {
   return [effective, () => setTheme(effective === 'dark' ? 'light' : 'dark')]
 }
 
-function BrandMark() {
+export function BrandMark() {
   return (
     <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
       <rect width="32" height="32" rx="8" fill="var(--accent)" />
@@ -41,6 +42,7 @@ function BrandMark() {
 
 export default function Layout() {
   const { searches, searchId, setSearchId, user, reloadAll, error } = useSession()
+  const auth = useAuth()
   const toast = useToast()
   const [theme, toggleTheme] = useTheme()
   const [navOpen, setNavOpen] = useState(false)
@@ -89,7 +91,17 @@ export default function Layout() {
         </div>
 
         <div className="sidebar-footer">
-          {user && <div className="small muted">Signed in as <strong>{user.first_name} {user.last_name}</strong></div>}
+          {user && (
+            <div className="account">
+              <div className="account-text">
+                <strong>{user.first_name} {user.last_name}</strong>
+                <span className="small muted" title={user.email}>{user.email}</span>
+              </div>
+              <button className="btn btn-ghost btn-icon btn-sm" onClick={() => auth.signOut()} title="Sign out" aria-label="Sign out">
+                <IconLogOut />
+              </button>
+            </div>
+          )}
           <div className="row">
             <span className="mode-pill" title={API_MODE === 'mock' ? 'Using sample data stored in this browser' : 'Connected to the FastAPI backend'}>
               <span className={`mode-dot ${API_MODE === 'http' ? 'live' : ''}`} />

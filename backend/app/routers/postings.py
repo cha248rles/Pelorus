@@ -5,10 +5,12 @@ from collections import defaultdict
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import Connection, bindparam, text
 
+from app.auth import current_user
 from app.db import execute, fetch_all, fetch_one, get_db, next_id, to_dict
 from app.schemas import CompanyCreate, PostingCreate
 
-router = APIRouter(tags=["postings"])
+# Postings, companies and platforms are shared by everyone, but you must be signed in.
+router = APIRouter(tags=["postings"], dependencies=[Depends(current_user)])
 
 
 @router.get("/companies")
@@ -61,11 +63,11 @@ def skills_by_posting(conn: Connection, posting_ids: list[int]) -> dict[int, lis
 
 @router.get("/postings")
 def list_postings(
-    user_id: int | None = None,
     q: str | None = None,
     work_arrangement: str | None = None,
     company_id: int | None = None,
     conn: Connection = Depends(get_db),
+    me: dict = Depends(current_user),
 ):
     where, params = [], {}
     if q:
@@ -78,15 +80,13 @@ def list_postings(
         where.append("jp.company_id = :cid")
         params["cid"] = company_id
 
-    # For the given user, the id of their application to each posting (if any).
-    tracked = "NULL"
-    if user_id:
-        tracked = """(
-            SELECT MIN(a.application_id) FROM Applications a
-            JOIN `Coop Search` cs ON cs.search_id = a.search_id
-            WHERE a.posting_id = jp.posting_id AND cs.user_id = :uid
-        )"""
-        params["uid"] = user_id
+    # The signed-in user's application to each posting, if they have one.
+    tracked = """(
+        SELECT MIN(a.application_id) FROM Applications a
+        JOIN `Coop Search` cs ON cs.search_id = a.search_id
+        WHERE a.posting_id = jp.posting_id AND cs.user_id = :uid
+    )"""
+    params["uid"] = me["user_id"]
 
     sql = POSTING_SELECT.replace("SELECT jp.*", f"SELECT jp.*, {tracked} AS application_id", 1)
     if where:
