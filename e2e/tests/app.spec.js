@@ -21,6 +21,9 @@ test.afterAll(async () => {
 })
 
 const row = (title) => page.locator('tbody tr', { hasText: title })
+// Title cells whose text is exactly `title`.
+const titleCells = (title) => page.locator('tbody tr .cell-title')
+  .filter({ hasText: new RegExp(`^\\s*${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`) })
 
 test('a new user starts with an empty dashboard', async () => {
   await page.goto('/')
@@ -30,13 +33,18 @@ test('a new user starts with an empty dashboard', async () => {
 
 test('track two postings from Job postings', async () => {
   await page.goto('/postings')
+  await expect(page.locator('tbody tr').first()).toBeVisible()
   for (let i = 0; i < 2; i++) {
-    const first = page.locator('tbody tr').first()
-    await expect(first).toBeVisible()
-    const title = (await first.locator('.cell-title').textContent()).trim()
-    await first.getByRole('button', { name: 'Track', exact: true }).click()
+    // Several postings can share a job title. Later steps find the two applications
+    // by title, so pick a title unrelated to the one already tracked.
+    const titles = (await page.locator('tbody tr .cell-title').allTextContents()).map((t) => t.trim())
+    const index = titles.findIndex((t) => tracked.every((prev) => !t.includes(prev) && !prev.includes(t)))
+    expect(index, 'a posting with a different title').toBeGreaterThanOrEqual(0)
+    const title = titles[index]
+    const sameTitle = titles.filter((t) => t === title).length
+    await page.locator('tbody tr').nth(index).getByRole('button', { name: 'Track', exact: true }).click()
     await expect(page.locator('.toast', { hasText: title })).toBeVisible()
-    await expect(row(title)).toHaveCount(0) // tracked postings leave the "Not tracked" list
+    await expect(titleCells(title)).toHaveCount(sameTitle - 1) // tracked postings leave the "Not tracked" list
     tracked.push(title)
   }
   await page.getByRole('button', { name: 'Tracked', exact: true }).click()
