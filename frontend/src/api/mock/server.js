@@ -199,15 +199,23 @@ route('POST', '/users/:id/searches', ({ id }, body) => {
     search_status: body.search_status,
     search_end_date: body.search_end_date || null,
   }
+  checkSearchDates(s)
   db['Coop Search'].push(s)
   return s
 })
 
 route('PATCH', '/searches/:id', ({ id }, body) => {
   const s = db['Coop Search'].find((x) => x.search_id === id) ?? notFound('Search')
-  Object.assign(s, pickFields(body, ['coop_number', 'search_type', 'search_start_date', 'search_status', 'search_end_date']))
+  const fields = ['coop_number', 'search_type', 'search_start_date', 'search_status', 'search_end_date']
+  checkSearchDates({ ...s, ...pickFields(body, fields) })
+  Object.assign(s, pickFields(body, fields))
   return s
 })
+
+// Like the coop_search_check_* triggers in init/03-routines.sql.
+function checkSearchDates(s) {
+  if (s.search_end_date && s.search_end_date < s.search_start_date) badRequest("A co-op search can't end before it starts")
+}
 
 // Skills -------------------------------------------------------------------
 route('GET', '/skills', () => [...db.Skills].sort((a, b) => a.skill_name.localeCompare(b.skill_name)))
@@ -383,24 +391,28 @@ route('GET', '/applications/:id', ({ id }) => {
 route('PATCH', '/applications/:id', ({ id }, body) => {
   const a = application(id) ?? notFound('Application')
   if (body.application_status && !STATUSES.includes(body.application_status)) badRequest('Unknown status')
-  if (body.application_status && body.application_status !== a.application_status) {
-    // The backend should do this in the same transaction as the UPDATE.
-    db['Status History'].push({
-      history_id: nextId('Status History', 'history_id'),
-      application_id: id,
-      old_status: a.application_status,
-      new_status: body.application_status,
-      change_time: nowDateTime(),
-    })
-  }
-  Object.assign(a, pickFields(body, ['application_status', 'application_date']))
+  if (body.application_status) setStatus(a, body.application_status)
+  Object.assign(a, pickFields(body, ['application_date']))
   return applicationRow(a)
 })
 
+// Changes an application's status and logs it, like the
+// applications_log_status_change trigger in init/03-routines.sql.
+function setStatus(a, status) {
+  if (status === a.application_status) return
+  db['Status History'].push({
+    history_id: nextId('Status History', 'history_id'),
+    application_id: a.application_id,
+    old_status: a.application_status,
+    new_status: status,
+    change_time: nowDateTime(),
+  })
+  a.application_status = status
+}
+
 route('DELETE', '/applications/:id', ({ id }) => {
   if (!application(id)) notFound('Application')
-  // Interviews and Status History have no ON DELETE CASCADE in the schema,
-  // so the backend must delete them first (or the schema needs the cascade).
+  // Like the delete_application procedure: children first, then the application.
   const keep = (r) => r.application_id !== id
   db.Interviews = db.Interviews.filter(keep)
   db['Status History'] = db['Status History'].filter(keep)
@@ -411,17 +423,20 @@ route('DELETE', '/applications/:id', ({ id }) => {
 })
 
 // Child records: interviews, events, offers ---------------------------------
-function childRoutes({ path, table, key, fields, required }) {
+function childRoutes({ path, table, key, fields, required, check = () => {}, afterInsert = () => {} }) {
   route('POST', `/applications/:id/${path}`, ({ id }, body) => {
-    if (!application(id)) notFound('Application')
+    const a = application(id) ?? notFound('Application')
     requireFields(body, required)
     const row = { [key]: nextId(table, key), application_id: id }
     for (const f of fields) row[f] = body[f] === '' || body[f] === undefined ? null : body[f]
+    check(row)
     db[table].push(row)
+    afterInsert(a)
     return row
   })
   route('PATCH', `/${path}/:id`, ({ id }, body) => {
     const row = db[table].find((r) => r[key] === id) ?? notFound(table)
+    check({ ...row, ...pickFields(body, fields) })
     Object.assign(row, pickFields(body, fields))
     return row
   })
@@ -445,6 +460,12 @@ childRoutes({
   path: 'offers', table: 'Offers', key: 'offer_id',
   fields: ['offer_date', 'decision_deadline', 'start_date', 'end_date', 'offer_status', 'offer_notes'],
   required: ['offer_date', 'decision_deadline', 'start_date', 'end_date'],
+  // Like the offers_check_* and offers_mark_application triggers in init/03-routines.sql.
+  check: (o) => {
+    if (o.decision_deadline.slice(0, 10) < o.offer_date) badRequest("The decision deadline can't be before the offer date")
+    if (o.end_date < o.start_date) badRequest("The end date can't be before the start date")
+  },
+  afterInsert: (a) => setStatus(a, 'Offer'),
 })
 
 // Analytics ----------------------------------------------------------------

@@ -102,11 +102,11 @@ employment_type, work_arrangement, coop_type, posting_url, company_id, company_n
 **ApplicationDetail**: **ApplicationRow** + `job_description, qualification, date_posted, job_duration, company_website`, plus
 `skills` (as in Posting), `status_history` (oldest first), `events` (by `event_date`), `interviews` (by date and time), `offers`.
 
-**Status history is written by the backend.** When an application is created, insert a `Status History` row with
-`old_status = NULL`. When a PATCH changes `application_status`, insert `(old_status, new_status, NOW())` in the same transaction.
+**Status history is written by database triggers** (`init/03-routines.sql`). Creating an application adds a row with
+`old_status = NULL`; every change to `application_status` adds `(old_status, new_status, NOW())`.
 
-**Deleting:** `Interviews` and `Status History` have no `ON DELETE CASCADE` in the current schema, so delete those rows
-first (or add the cascade to the schema).
+**Deleting:** `Interviews` and `Status History` have no `ON DELETE CASCADE`, so the backend calls the
+`delete_application` procedure, which deletes those rows first.
 
 ## Interviews, events, offers
 
@@ -119,6 +119,10 @@ Same pattern for each. `POST` creates under an application, `PATCH`/`DELETE` add
 | Offers | `POST /applications/{id}/offers` | `/offers/{offer_id}` | `offer_date, decision_deadline, start_date, end_date` |
 
 Bodies use the table's column names. Responses are the full row.
+
+Creating an offer moves its application to `Offer` (logged in its status history). Offers are rejected with 422 if
+the decision deadline is before the offer date or the end date is before the start date. Co-op searches are rejected
+with 422 if they end before they start.
 
 ## Analytics (per co-op search)
 

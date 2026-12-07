@@ -14,6 +14,11 @@ router = APIRouter(tags=["analytics"])
 STATUSES = ["Applied", "Online Assessment", "Interviewing", "Offer", "Rejected"]
 
 
+def _column(status: str) -> str:
+    """'Online Assessment' -> 'online_assessment', as in search_stats' column names."""
+    return status.lower().replace(" ", "_")
+
+
 def _ratio(n: int, d: int) -> float | None:
     return n / d if d else None
 
@@ -24,46 +29,14 @@ def search_stats(search_id: int, conn: Connection = Depends(get_db),
     own_search(conn, search_id, me)
     p = {"sid": search_id}
 
-    total = fetch_one(conn, "SELECT COUNT(*) AS n FROM Applications WHERE search_id = :sid", **p)["n"]
-
-    # Where applications stand right now.
-    by_status = dict.fromkeys(STATUSES, 0)
-    for r in fetch_all(conn, """
-        SELECT application_status, COUNT(*) AS n FROM Applications
-        WHERE search_id = :sid GROUP BY application_status
-    """, **p):
-        by_status[r["application_status"]] = r["n"]
-
-    # How far they got: every status each application has ever had.
-    reached = dict.fromkeys(STATUSES, 0)
-    for r in fetch_all(conn, """
-        SELECT sh.new_status, COUNT(DISTINCT sh.application_id) AS n
-        FROM `Status History` sh JOIN Applications a ON a.application_id = sh.application_id
-        WHERE a.search_id = :sid GROUP BY sh.new_status
-    """, **p):
-        reached[r["new_status"]] = r["n"]
-    reached["Applied"] = total  # every application starts as Applied
-
-    # A "response" is the first status change after the initial row.
-    response = fetch_one(conn, """
-        SELECT COUNT(*) AS responded, AVG(DATEDIFF(first_reply, application_date)) AS avg_days
-        FROM (
-            SELECT a.application_id, a.application_date, MIN(sh.change_time) AS first_reply
-            FROM Applications a
-            JOIN `Status History` sh ON sh.application_id = a.application_id AND sh.old_status IS NOT NULL
-            WHERE a.search_id = :sid
-            GROUP BY a.application_id, a.application_date
-        ) replies
-    """, **p)
-
-    interviewed = fetch_one(conn, """
-        SELECT COUNT(*) AS n FROM Applications a
-        WHERE a.search_id = :sid AND (
-            EXISTS (SELECT 1 FROM `Status History` sh
-                    WHERE sh.application_id = a.application_id AND sh.new_status = 'Interviewing')
-            OR EXISTS (SELECT 1 FROM Interviews i WHERE i.application_id = a.application_id)
-        )
-    """, **p)["n"]
+    # Counts come from the search_stats stored procedure (init/03-routines.sql).
+    row = fetch_one(conn, "CALL search_stats(:sid)", **p)
+    total = row["total"]
+    by_status = {s: row[f"now_{_column(s)}"] for s in STATUSES}
+    reached = {s: row[f"reached_{_column(s)}"] for s in STATUSES if s != "Applied"}
+    reached = {"Applied": total, **reached}  # every application starts as Applied
+    response = {"responded": row["responded"], "avg_days": row["avg_days_to_response"]}
+    interviewed = row["interviewed"]
 
     # Applications per Monday-start week, with empty weeks filled in.
     counts = {

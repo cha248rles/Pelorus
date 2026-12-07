@@ -47,6 +47,9 @@ async def integrity_error(_: Request, exc: IntegrityError):
 
 @app.exception_handler(OperationalError)
 async def db_unavailable(_: Request, exc: OperationalError):
+    code = exc.orig.args[0] if exc.orig and exc.orig.args else None
+    if code == 1644:  # SIGNAL SQLSTATE '45000' from a validation trigger (init/03-routines.sql)
+        return JSONResponse({"detail": exc.orig.args[1]}, status_code=422)
     return JSONResponse({"detail": "Can't reach the database. Is the MySQL container running?"}, status_code=503)
 
 

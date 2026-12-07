@@ -64,6 +64,8 @@ When an API needs permission to use, the project falls back to manually entered 
 - **Referential integrity** through foreign keys, with `ON DELETE CASCADE` where child records shouldn't outlive their parent (for example, an application's interviews and offers)
 - **Many-to-many skill matching:** the `User Skills` and `Job Skills` junction tables store proficiency levels, so a student's skills can be compared against a posting's requirements
 - **Application history:** `Status History` and `Application_Events` record each change in an application's status over time
+- **Triggers:** status changes are logged to `Status History` automatically, recording an offer moves its application to `Offer`, and bad data (salary ranges, offer dates, search dates) is rejected before it's saved
+- **Stored procedures:** `delete_application(id)` removes an application with all its records, and `search_stats(search_id)` returns the dashboard counts for a co-op search
 - **Multiple co-op cycles:** each student can have several `Coop Search` records (one per co-op), each with its own applications
 - **Reproducible setup:** Docker Compose builds and loads the schema automatically, so every team member gets an identical database
 
@@ -103,6 +105,29 @@ erDiagram
 | `Offers` | Offer details: start and end dates, decision deadline, status |
 
 The full DDL is in [`init/01-schema.sql`](init/01-schema.sql).
+
+### Triggers and stored procedures
+
+These are in [`init/03-routines.sql`](init/03-routines.sql). It runs after the seed data, so the sample data's own history isn't logged twice.
+
+| Name | Kind | What it does |
+|---|---|---|
+| `applications_log_first_status` | `AFTER INSERT` on `Applications` | Writes the first `Status History` row (old status `NULL`) |
+| `applications_log_status_change` | `AFTER UPDATE` on `Applications` | Writes a `Status History` row whenever `application_status` changes, including edits made directly in MySQL |
+| `offers_mark_application` | `AFTER INSERT` on `Offers` | Moves the application to `Offer`; that update fires the trigger above, so it's logged too |
+| `job_posting_check_insert` / `_update` | `BEFORE` on `Job Posting` | Rejects `salary_min > salary_max` |
+| `offers_check_insert` / `_update` | `BEFORE` on `Offers` | Rejects a decision deadline before the offer date, or an end date before the start date |
+| `coop_search_check_insert` / `_update` | `BEFORE` on `Coop Search` | Rejects a search that ends before it starts |
+| `delete_application(id)` | Procedure | Deletes an application's interviews, status history, events and offers, then the application |
+| `search_stats(search_id)` | Procedure | One row of dashboard counts: total, by current status, stages reached, responses, average days to a response, interviews |
+
+The validation triggers raise `SQLSTATE '45000'`, which the API returns as a 422 with the trigger's message. Try them from MySQL:
+
+```sql
+CALL search_stats(1);
+UPDATE Applications SET application_status = 'Interviewing' WHERE application_id = 1;
+SELECT * FROM `Status History` WHERE application_id = 1;
+```
 
 ## Running it
 
@@ -209,7 +234,8 @@ Pelorus/
 ├── firebase.json        # Firebase Auth emulator settings for running it outside Docker
 ├── init/
 │   ├── 01-schema.sql    # Database schema (runs automatically)
-│   └── 02-seed.sql      # Faker sample data (runs automatically)
+│   ├── 02-seed.sql      # Faker sample data (runs automatically)
+│   └── 03-routines.sql  # Triggers and stored procedures (runs automatically)
 ├── backend/             # FastAPI app, sign-in, ETL pipeline, seed script, pytest suite (Dockerfile)
 ├── frontend/            # React + Vite app, nginx config (Dockerfile)
 │   ├── API.md           # Contract between the frontend and the FastAPI backend

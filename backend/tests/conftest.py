@@ -1,6 +1,7 @@
 """Tests run against a throwaway database (pelorus_test by default) built
-from init/01-schema.sql and filled by the seed script. The real `pelorus`
-database is never touched. Needs the MySQL container to be running.
+from init/01-schema.sql, filled by the seed script, then given the triggers and
+procedures in init/03-routines.sql (the same order as the MySQL container). The
+real `pelorus` database is never touched. Needs the MySQL container to be running.
 """
 
 import os
@@ -15,7 +16,9 @@ os.environ["DB_NAME"] = TEST_DB  # must be set before app.db is imported
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-SCHEMA = Path(__file__).resolve().parents[2] / "init" / "01-schema.sql"
+INIT = Path(__file__).resolve().parents[2] / "init"
+SCHEMA = INIT / "01-schema.sql"
+ROUTINES = INIT / "03-routines.sql"
 
 
 def _root_connection():
@@ -44,6 +47,32 @@ def _build_test_database():
         conn.close()
 
 
+def _statements(sql: str):
+    """Split a script that uses the mysql client's DELIMITER command into statements."""
+    delimiter, current = ";", []
+    for line in sql.splitlines():
+        if line.strip().upper().startswith("DELIMITER "):
+            delimiter = line.split()[1]
+            continue
+        current.append(line)
+        if line.rstrip().endswith(delimiter):
+            statement = "\n".join(current).rstrip()[: -len(delimiter)].strip()
+            current = []
+            if statement and not all(l.strip().startswith("--") or not l.strip() for l in statement.splitlines()):
+                yield statement
+
+
+def _load_routines():
+    sql = ROUTINES.read_text().replace("`pelorus`", f"`{TEST_DB}`")
+    conn = _root_connection()
+    try:
+        with conn.cursor() as cur:
+            for statement in _statements(sql):
+                cur.execute(statement)
+    finally:
+        conn.close()
+
+
 @pytest.fixture(scope="session", autouse=True)
 def database():
     _build_test_database()
@@ -54,6 +83,7 @@ def database():
 
     with engine.begin() as conn:
         insert_all(conn, Generator(date.today()).build())
+    _load_routines()  # after the seed, which brings its own status history
     yield
     engine.dispose()
 

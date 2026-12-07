@@ -39,8 +39,8 @@ def get_db() -> Iterator[Connection]:
     """FastAPI dependency: a connection inside a transaction.
 
     Commits when the request handler returns, rolls back if it raises, so a
-    request that fails halfway (for example after inserting an application
-    but before its status history) leaves nothing behind.
+    request that fails halfway (for example when a trigger rejects a row after
+    other changes were made) leaves nothing behind.
     """
     with engine.begin() as conn:
         yield conn

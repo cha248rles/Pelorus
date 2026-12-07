@@ -122,7 +122,7 @@ uv run pytest                                              # on your machine
 docker compose --profile test run --rm backend-tests      # or in Docker, from the repo root
 ```
 
-The tests create a separate `pelorus_test` database from `init/01-schema.sql` (as MySQL root), seed it, and run the end-to-end API tests. `tests/test_auth.py` checks sign-in and that one user can't read or change another's data. The tests replace Firebase with a stand-in where the token is the email; the real verifier is checked against bad tokens. `tests/test_etl.py` checks the ETL rules on sample API responses and loads them twice to confirm the second run changes nothing. Your `pelorus` data is never touched.
+The tests create a separate `pelorus_test` database from `init/01-schema.sql` (as MySQL root), seed it, load the triggers and procedures from `init/03-routines.sql`, and run the end-to-end API tests. `tests/test_auth.py` checks sign-in and that one user can't read or change another's data. The tests replace Firebase with a stand-in where the token is the email; the real verifier is checked against bad tokens. `tests/test_etl.py` checks the ETL rules on sample API responses and loads them twice to confirm the second run changes nothing. `tests/test_routines.py` checks each trigger and procedure. Your `pelorus` data is never touched.
 
 ## Layout
 
@@ -152,6 +152,9 @@ tests/                   # pytest suite (TestClient against pelorus_test)
 ## How it handles the current schema
 
 - **IDs that aren't `AUTO_INCREMENT`** (`Applications`, `Company`, `Job Posting`, `Interviews`, `Application_Events`, `Platform`): `db.next_id()` takes `MAX(id) + 1` with `SELECT … FOR UPDATE` inside the request's transaction. If the schema gets `AUTO_INCREMENT`, remove those calls and use the INSERT's `lastrowid`.
-- **Missing `ON DELETE CASCADE`** on `Interviews` and `Status History`: `DELETE /api/applications/{id}` removes the child rows first, in the same transaction.
-- **Status history** is written by the API: one row when an application is created, and one for every status change.
+- **Missing `ON DELETE CASCADE`** on `Interviews` and `Status History`: `DELETE /api/applications/{id}` calls the `delete_application` procedure, which removes the child rows first, in the request's transaction.
+- **Status history** is written by triggers in `init/03-routines.sql`: one row when an application is created, and one for every status change. The API doesn't insert into `Status History` itself.
+- **Offers:** adding one moves the application to `Offer` (the `offers_mark_application` trigger).
+- **Dashboard counts** come from the `search_stats` procedure; the API works out the rates and the weekly chart.
+- **Validation triggers** reject bad salary ranges and dates with MySQL error 1644; `app/main.py` returns those as a 422 with the trigger's message.
 - Each request runs in a single transaction, so a request that fails partway leaves no partial writes.

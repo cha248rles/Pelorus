@@ -51,13 +51,6 @@ def application_row(conn: Connection, application_id: int) -> dict:
     return row
 
 
-def log_status(conn: Connection, application_id: int, old: str | None, new: str, at: str = "NOW()", **params) -> None:
-    execute(conn, f"""
-        INSERT INTO `Status History` (application_id, old_status, new_status, change_time)
-        VALUES (:application_id, :old, :new, {at})
-    """, application_id=application_id, old=old, new=new, **params)
-
-
 @router.get("/applications")
 def list_applications(
     search_id: int | None = None,
@@ -126,9 +119,7 @@ def create_application(body: ApplicationCreate, conn: Connection = Depends(get_d
         INSERT INTO Applications (application_id, posting_id, application_date, application_status, search_id)
         VALUES (:application_id, :posting_id, :application_date, :application_status, :search_id)
     """, application_id=application_id, **body.model_dump())
-    # First history row: the date applied, at the current time of day.
-    log_status(conn, application_id, None, body.application_status,
-               at="TIMESTAMP(:applied_on, CURTIME())", applied_on=body.application_date)
+    # The applications_log_first_status trigger writes the first Status History row.
     return application_row(conn, application_id)
 
 
@@ -163,26 +154,17 @@ def get_application(application_id: int, conn: Connection = Depends(get_db), me:
 def update_application(application_id: int, body: ApplicationUpdate, conn: Connection = Depends(get_db),
                        me: dict = Depends(current_user)):
     own_application(conn, application_id, me)
-    current = fetch_one(conn, "SELECT application_status FROM Applications WHERE application_id = :id FOR UPDATE",
-                        id=application_id)
-    if not current:
-        raise HTTPException(404, "Application not found")
-    changes = body.changes()
-    new_status = changes.get("application_status")
-    if new_status and new_status != current["application_status"]:
-        log_status(conn, application_id, current["application_status"], new_status)
-    update_columns(conn, "Applications", "application_id", application_id, changes)
+    # A status change is logged to Status History by the applications_log_status_change trigger.
+    update_columns(conn, "Applications", "application_id", application_id, body.changes())
     return application_row(conn, application_id)
 
 
 @router.delete("/applications/{application_id}")
 def delete_application(application_id: int, conn: Connection = Depends(get_db), me: dict = Depends(current_user)):
     own_application(conn, application_id, me, lock=True)
-    # Interviews and Status History have no ON DELETE CASCADE in the schema,
-    # so remove every child row first (all in this request's transaction).
-    for table in ("Interviews", "`Status History`", "Application_Events", "Offers"):
-        execute(conn, f"DELETE FROM {table} WHERE application_id = :id", id=application_id)
-    execute(conn, "DELETE FROM Applications WHERE application_id = :id", id=application_id)
+    # The procedure removes the child rows first (Interviews and Status History have
+    # no ON DELETE CASCADE), inside this request's transaction.
+    execute(conn, "CALL delete_application(:id)", id=application_id)
     return {"ok": True}
 
 
@@ -246,6 +228,7 @@ def delete_event(event_id: int, conn: Connection = Depends(get_db), me: dict = D
 @router.post("/applications/{application_id}/offers", status_code=201, tags=["offers"])
 def add_offer(application_id: int, body: OfferCreate, conn: Connection = Depends(get_db), me: dict = Depends(current_user)):
     own_application(conn, application_id, me)
+    # The offers_mark_application trigger moves the application to 'Offer'.
     return _insert(conn, "Offers", "offer_id", {"application_id": application_id, **body.model_dump()},
                    auto_increment=True)
 
