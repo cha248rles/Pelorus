@@ -1,4 +1,4 @@
-# Application Tracker: backend
+# Pelorus: backend
 
 FastAPI + MySQL. Every route lives under `/api` and matches the contract in [`../frontend/API.md`](../frontend/API.md).
 Queries are written as plain SQL (SQLAlchemy `text()`), so each endpoint's SQL can be read directly in `app/routers/`.
@@ -19,7 +19,7 @@ uv run python -m app.seed --reset     # optional: regenerate sample data with to
 uv run fastapi dev app/main.py        # http://localhost:8000, interactive docs at /docs
 ```
 
-Every route except `/api/health` needs a signed-in user (see Sign-in below). The defaults connect to `127.0.0.1:3307` as `tracker` / `trackerpassword`.
+Every route except `/api/health` needs a signed-in user (see Sign-in below). The defaults connect to `127.0.0.1:3307` as `pelorus` / `peloruspassword`.
 
 ## Sign-in (Firebase)
 
@@ -34,7 +34,7 @@ Every route except `/api/health` needs a signed-in user (see Sign-in below). The
 
 ### Option A: local emulator (no Firebase account)
 
-The [Firebase Auth emulator](https://firebase.google.com/docs/emulator-suite) is the `firebase` container, which `docker compose up` starts. The "Option A" lines in `backend/.env.example` and `frontend/.env.example` point at it. Without Docker, run it with Node instead: `npx firebase-tools emulators:start --only auth --project demo-application-tracker` from the repo root (uses `firebase.json`).
+The [Firebase Auth emulator](https://firebase.google.com/docs/emulator-suite) is the `firebase` container, which `docker compose up` starts. The "Option A" lines in `backend/.env.example` and `frontend/.env.example` point at it. Without Docker, run it with Node instead: `npx firebase-tools emulators:start --only auth --project demo-pelorus` from the repo root (uses `firebase.json`).
 
 - The emulator doesn't send email. Verification and password-reset links are in `docker compose logs firebase`, and http://localhost:4000/auth lets you view, edit and verify accounts.
 - In Docker, accounts are kept in the `firebase-data` volume. `docker compose down -v` deletes them.
@@ -122,7 +122,7 @@ uv run pytest                                              # on your machine
 docker compose --profile test run --rm backend-tests      # or in Docker, from the repo root
 ```
 
-The tests create a separate `tracker_test` database from `init/01-schema.sql` (as MySQL root), seed it, and run the end-to-end API tests. `tests/test_auth.py` checks sign-in and that one user can't read or change another's data. The tests replace Firebase with a stand-in where the token is the email; the real verifier is checked against bad tokens. `tests/test_etl.py` checks the ETL rules on sample API responses and loads them twice to confirm the second run changes nothing. Your `tracker` data is never touched.
+The tests create a separate `pelorus_test` database from `init/01-schema.sql` (as MySQL root), seed it, and run the end-to-end API tests. `tests/test_auth.py` checks sign-in and that one user can't read or change another's data. The tests replace Firebase with a stand-in where the token is the email; the real verifier is checked against bad tokens. `tests/test_etl.py` checks the ETL rules on sample API responses and loads them twice to confirm the second run changes nothing. Your `pelorus` data is never touched.
 
 ## Layout
 
@@ -146,7 +146,7 @@ etl/
 ├── transform.py         # filtering, HTML → text, pay, season, skills
 ├── load.py              # upsert into MySQL
 └── __main__.py          # python -m etl
-tests/                   # pytest suite (TestClient against tracker_test)
+tests/                   # pytest suite (TestClient against pelorus_test)
 ```
 
 ## How it handles the current schema

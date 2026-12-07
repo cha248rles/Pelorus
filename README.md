@@ -1,8 +1,8 @@
-# Application Tracker
+# Pelorus
 
 A full-stack app for tracking co-op, internship, and job applications in one place.
 
-Students in co-op programs apply through many different portals, such as Greenhouse, NUworks, Ashby, and Lever. Most end up tracking their applications by hand in Notion or Google Sheets, and those go out of date quickly. Application Tracker brings everything into a single MySQL database. Users can follow each application from submission to offer, store interview details, and see metrics about their own search.
+Students in co-op programs apply through many different portals, such as Greenhouse, NUworks, Ashby, and Lever. Most end up tracking their applications by hand in Notion or Google Sheets, and those go out of date quickly. Pelorus brings everything into a single MySQL database. Users can follow each application from submission to offer, store interview details, and see metrics about their own search.
 
 **Team:** Stasia Cheng, Huy Nguyen, Charles O'Connell, Matthew Kenville
 
@@ -109,8 +109,8 @@ The full DDL is in [`init/01-schema.sql`](init/01-schema.sql).
 **Requirements:** [Docker Desktop](https://www.docker.com/products/docker-desktop/). Nothing else: no Python, Node or Firebase account.
 
 ```bash
-git clone https://github.com/cha248rles/coop-tracker-db.git
-cd coop-tracker-db
+git clone https://github.com/cha248rles/Pelorus.git
+cd Pelorus
 docker compose up -d --build
 ```
 
@@ -160,14 +160,14 @@ The browser tests need the stack running (`docker compose up -d`). They sign up 
 |---|---|
 | Host | `127.0.0.1` |
 | Port | `3307` |
-| Database | `tracker` |
-| User | `tracker` |
-| Password | `trackerpassword` |
+| Database | `pelorus` |
+| User | `pelorus` |
+| Password | `peloruspassword` |
 
 These are local development defaults. To change them (or any port above), copy `.env.example` to `.env` and edit it.
 
 ```bash
-docker exec -it coop-tracker-db mysql -utracker -ptrackerpassword tracker
+docker exec -it pelorus-db mysql -upelorus -ppeloruspassword pelorus
 ```
 
 ### Developing with hot reload
@@ -203,7 +203,7 @@ More detail: [`backend/README.md`](backend/README.md), [`frontend/README.md`](fr
 ## Project structure
 
 ```
-coop-tracker-db/
+Pelorus/
 ├── docker-compose.yml   # db, firebase, api, web; backend-tests and e2e under the "test" profile
 ├── .env.example         # credentials, ports, and real-Firebase settings
 ├── firebase.json        # Firebase Auth emulator settings for running it outside Docker

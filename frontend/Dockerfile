@@ -11,7 +11,7 @@ COPY . .
 # The defaults use the Firebase Auth emulator through nginx ("same-origin").
 ARG VITE_FIREBASE_API_KEY=demo-api-key
 ARG VITE_FIREBASE_AUTH_DOMAIN=
-ARG VITE_FIREBASE_PROJECT_ID=demo-application-tracker
+ARG VITE_FIREBASE_PROJECT_ID=demo-pelorus
 ARG VITE_FIREBASE_APP_ID=
 ARG VITE_FIREBASE_AUTH_EMULATOR_URL=same-origin
 ENV VITE_API_MODE=http \

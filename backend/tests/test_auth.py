@@ -140,7 +140,7 @@ def test_real_verifier_rejects_bad_tokens(monkeypatch):
 
     from app import auth as auth_module
 
-    monkeypatch.setenv("FIREBASE_PROJECT_ID", "demo-application-tracker")
+    monkeypatch.setenv("FIREBASE_PROJECT_ID", "demo-pelorus")
     monkeypatch.delenv("FIREBASE_AUTH_EMULATOR_HOST", raising=False)
     auth_module.firebase_app.cache_clear()
     for token in ("not-a-jwt", "a.b.c", "eyJhbGciOiJSUzI1NiJ9.e30.c2ln"):

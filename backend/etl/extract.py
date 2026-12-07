@@ -15,7 +15,7 @@ from pathlib import Path
 import httpx
 
 SOURCES_FILE = Path(__file__).with_name("sources.toml")
-USER_AGENT = "application-tracker-etl/0.1 (student project)"
+USER_AGENT = "pelorus-etl/0.1 (student project)"
 PLATFORM_NAMES = {"greenhouse": "Greenhouse", "lever": "Lever", "ashby": "Ashby"}
 
 

@@ -16,7 +16,7 @@ const NAV = [
   { to: '/profile', label: 'Profile', icon: IconUser },
 ]
 
-const THEME_KEY = 'application-tracker:theme'
+const THEME_KEY = 'pelorus:theme'
 
 function useTheme() {
   const [theme, setTheme] = useState(() => localStorage.getItem(THEME_KEY))
@@ -61,12 +61,12 @@ export default function Layout() {
     <div className={`shell ${navOpen ? 'nav-open' : ''}`}>
       <header className="mobile-bar">
         <button className="btn btn-ghost btn-icon" onClick={() => setNavOpen(true)} aria-label="Open menu"><IconMenu /></button>
-        <div className="brand" style={{ padding: 0 }}><BrandMark /> Application Tracker</div>
+        <div className="brand" style={{ padding: 0 }}><BrandMark /> Pelorus</div>
       </header>
       {navOpen && <div className="scrim" onClick={() => setNavOpen(false)} />}
 
       <aside className="sidebar">
-        <div className="brand"><BrandMark /> Application Tracker</div>
+        <div className="brand"><BrandMark /> Pelorus</div>
         <nav className="nav" aria-label="Main">
           {NAV.map(({ to, label, icon: Icon, end }) => (
             <NavLink key={to} to={to} end={end}><Icon /> {label}</NavLink>

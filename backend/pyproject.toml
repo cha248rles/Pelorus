@@ -1,7 +1,7 @@
 [project]
-name = "application-tracker-backend"
+name = "pelorus-backend"
 version = "0.1.0"
-description = "FastAPI backend for the Application Tracker"
+description = "FastAPI backend for the Pelorus"
 authors = [
     { name = "cha248rles", email = "137447150+cha248rles@users.noreply.github.com" }
 ]

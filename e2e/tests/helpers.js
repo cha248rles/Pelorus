@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 
 // The emulator is reached through the web server (nginx forwards its paths),
 // so tests only need BASE_URL.
-const PROJECT = process.env.FIREBASE_PROJECT_ID ?? 'demo-application-tracker'
+const PROJECT = process.env.FIREBASE_PROJECT_ID ?? 'demo-pelorus'
 const API_KEY = process.env.FIREBASE_API_KEY ?? 'demo-api-key'
 export const PASSWORD = 'correct-horse-9'
 

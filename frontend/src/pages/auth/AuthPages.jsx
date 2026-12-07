@@ -48,7 +48,7 @@ function AuthShell({ title, subtitle, children, footer, wide }) {
   return (
     <div className="auth-page">
       <div className={`auth-card card ${wide ? 'auth-card-wide' : ''}`}>
-        <div className="brand auth-brand"><BrandMark /> Application Tracker</div>
+        <div className="brand auth-brand"><BrandMark /> Pelorus</div>
         <h1>{title}</h1>
         {subtitle && <p className="muted auth-subtitle">{subtitle}</p>}
         {children}

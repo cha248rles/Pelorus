@@ -15,7 +15,7 @@ from app.db import engine
 from app.routers import analytics, applications, me, postings, users
 
 app = FastAPI(
-    title="Application Tracker API",
+    title="Pelorus API",
     description="Track co-op and job applications from submission to offer.",
     version="0.1.0",
 )

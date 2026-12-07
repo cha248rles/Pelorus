@@ -198,7 +198,7 @@ def test_sources_file_is_valid():
     assert len({s.label for s in sources}) == len(sources)
 
 
-# Loading into MySQL (uses the tracker_test database from conftest.py) ---------------------
+# Loading into MySQL (uses the pelorus_test database from conftest.py) ---------------------
 
 def test_load_inserts_then_updates_idempotently(client):
     from app.db import engine, fetch_all, fetch_one

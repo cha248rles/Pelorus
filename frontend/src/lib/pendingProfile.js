@@ -1,7 +1,7 @@
 // The sign-up form collects profile details before the email is verified, but
 // the backend only creates a profile for a verified account. The details wait
 // here (keyed by email) and are submitted on the first signed-in visit.
-const KEY = 'application-tracker:pending-profile'
+const KEY = 'pelorus:pending-profile'
 
 export function savePendingProfile(email, profile) {
   localStorage.setItem(KEY, JSON.stringify({ email: email.trim().toLowerCase(), profile }))

@@ -1,5 +1,5 @@
 {
-  "name": "application-tracker-e2e",
+  "name": "pelorus-e2e",
   "private": true,
   "type": "module",
   "scripts": {

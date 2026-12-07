@@ -1,6 +1,6 @@
-# Application Tracker: frontend
+# Pelorus: frontend
 
-React + Vite (JavaScript) client for the Application Tracker.
+React + Vite (JavaScript) client for the Pelorus.
 
 ## Run it
 

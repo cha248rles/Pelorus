@@ -7,13 +7,13 @@
 services:
   db:
     image: mysql:8.0
-    container_name: coop-tracker-db
+    container_name: pelorus-db
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpassword}
-      MYSQL_DATABASE: tracker
-      MYSQL_USER: ${MYSQL_USER:-tracker}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-trackerpassword}
+      MYSQL_DATABASE: pelorus
+      MYSQL_USER: ${MYSQL_USER:-pelorus}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-peloruspassword}
     ports:
       - "${DB_PORT:-3307}:3306"
     volumes:
@@ -28,7 +28,7 @@ services:
   # Local stand-in for Firebase Authentication (see firebase/README.md).
   firebase:
     build: ./firebase
-    container_name: coop-tracker-firebase
+    container_name: pelorus-firebase
     restart: unless-stopped
     ports:
       - "${FIREBASE_AUTH_PORT:-9099}:9099"   # Auth emulator
@@ -47,17 +47,17 @@ services:
     build:
       context: ./backend
       target: runtime
-    container_name: coop-tracker-api
+    container_name: pelorus-api
     restart: unless-stopped
     environment:
       DB_HOST: db
       DB_PORT: 3306
-      DB_NAME: tracker
-      DB_USER: ${MYSQL_USER:-tracker}
-      DB_PASSWORD: ${MYSQL_PASSWORD:-trackerpassword}
+      DB_NAME: pelorus
+      DB_USER: ${MYSQL_USER:-pelorus}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-peloruspassword}
       # The emulator by default. For a real Firebase project, set FIREBASE_PROJECT_ID
       # in .env and FIREBASE_AUTH_EMULATOR_HOST= (empty).
-      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-demo-application-tracker}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-demo-pelorus}
       FIREBASE_AUTH_EMULATOR_HOST: ${FIREBASE_AUTH_EMULATOR_HOST-firebase:9099}
     ports:
       - "${API_PORT:-8000}:8000"
@@ -73,10 +73,10 @@ services:
       args:
         VITE_FIREBASE_API_KEY: ${VITE_FIREBASE_API_KEY:-demo-api-key}
         VITE_FIREBASE_AUTH_DOMAIN: ${VITE_FIREBASE_AUTH_DOMAIN:-}
-        VITE_FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID:-demo-application-tracker}
+        VITE_FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID:-demo-pelorus}
         VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID:-}
         VITE_FIREBASE_AUTH_EMULATOR_URL: ${VITE_FIREBASE_AUTH_EMULATOR_URL-same-origin}
-    container_name: coop-tracker-web
+    container_name: pelorus-web
     restart: unless-stopped
     ports:
       - "${WEB_PORT:-8080}:80"
@@ -91,7 +91,7 @@ services:
 
   # ---- Tests (only run when asked for) ----------------------------------------
 
-  # pytest against a throwaway tracker_test database in the db container.
+  # pytest against a throwaway pelorus_test database in the db container.
   backend-tests:
     profiles: ["test"]
     build:
@@ -100,11 +100,11 @@ services:
     environment:
       DB_HOST: db
       DB_PORT: 3306
-      DB_USER: ${MYSQL_USER:-tracker}
-      DB_PASSWORD: ${MYSQL_PASSWORD:-trackerpassword}
+      DB_USER: ${MYSQL_USER:-pelorus}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-peloruspassword}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpassword}
     volumes:
-      - ./init:/init:ro   # tests build tracker_test from init/01-schema.sql
+      - ./init:/init:ro   # tests build pelorus_test from init/01-schema.sql
     depends_on:
       db:
         condition: service_healthy

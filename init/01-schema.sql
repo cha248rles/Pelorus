@@ -1,8 +1,8 @@
-CREATE DATABASE  IF NOT EXISTS `tracker` /*!40100 DEFAULT CHARACTER SET utf8mb3 */ /*!80016 DEFAULT ENCRYPTION='N' */;
-USE `tracker`;
+CREATE DATABASE  IF NOT EXISTS `pelorus` /*!40100 DEFAULT CHARACTER SET utf8mb3 */ /*!80016 DEFAULT ENCRYPTION='N' */;
+USE `pelorus`;
 -- MySQL dump 10.13  Distrib 8.0.46, for macos15 (arm64)
 --
--- Host: localhost    Database: tracker
+-- Host: localhost    Database: pelorus
 -- ------------------------------------------------------
 -- Server version	8.0.46
 -- Edited: removed `mydb`. prefix from foreign key references

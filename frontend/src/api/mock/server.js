@@ -9,7 +9,7 @@ import { buildSeed } from './seed.js'
 import { STATUSES } from '../../lib/constants.js'
 import { addDays, hourlyEquivalent, parseDate, toISODate, todayISO } from '../../lib/format.js'
 
-const STORAGE_KEY = 'application-tracker:mock-db:v1'
+const STORAGE_KEY = 'pelorus:mock-db:v1'
 
 let db = load()
 

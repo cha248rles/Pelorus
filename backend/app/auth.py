@@ -17,7 +17,7 @@ only reads and changes their own data. Records that belong to someone else
 answer 404, the same as records that don't exist.
 
 Settings (backend/.env):
-    FIREBASE_PROJECT_ID           the Firebase project, e.g. application-tracker-1a2b3
+    FIREBASE_PROJECT_ID           the Firebase project, e.g. pelorus-1a2b3
     FIREBASE_AUTH_EMULATOR_HOST   127.0.0.1:9099 to use the local Auth emulator.
                                   The emulator's tokens aren't signed, so it is
                                   only allowed with a demo-* project id.
@@ -68,7 +68,7 @@ def firebase_app() -> firebase_admin.App:
         # Emulator tokens are unsigned; never accept them for a real project.
         raise RuntimeError("FIREBASE_AUTH_EMULATOR_HOST is only allowed with a demo-* FIREBASE_PROJECT_ID.")
     return firebase_admin.initialize_app(_NoCredentials(), options={"projectId": project},
-                                         name="application-tracker")
+                                         name="pelorus")
 
 
 def verify_token(token: str) -> Identity:

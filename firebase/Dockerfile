@@ -9,6 +9,6 @@ RUN npm install -g firebase-tools@15.38.1 \
 
 WORKDIR /firebase
 COPY firebase.json start.sh ./
-ENV PROJECT_ID=demo-application-tracker
+ENV PROJECT_ID=demo-pelorus
 EXPOSE 9099 4000
 CMD ["sh", "start.sh"]

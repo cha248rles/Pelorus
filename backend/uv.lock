@@ -52,7 +52,7 @@ wheels = [
 ]
 
 [[package]]
-name = "application-tracker-backend"
+name = "pelorus-backend"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

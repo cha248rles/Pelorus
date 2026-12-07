@@ -7,7 +7,7 @@ import { useAuth } from './AuthContext.jsx'
 // Everything about the signed-in student: their profile row (from GET /me),
 // their co-op searches, and which search is selected. Mounted only once the
 // user is signed in with a verified email (see App.jsx).
-const SEARCH_KEY = 'application-tracker:search-id'
+const SEARCH_KEY = 'pelorus:search-id'
 
 const SessionContext = createContext(null)
 

@@ -23,11 +23,11 @@ load_dotenv()
 def database_url(database: str | None = None) -> URL:
     return URL.create(
         "mysql+pymysql",
-        username=os.getenv("DB_USER", "tracker"),
-        password=os.getenv("DB_PASSWORD", "trackerpassword"),
+        username=os.getenv("DB_USER", "pelorus"),
+        password=os.getenv("DB_PASSWORD", "peloruspassword"),
         host=os.getenv("DB_HOST", "127.0.0.1"),
         port=int(os.getenv("DB_PORT", "3307")),
-        database=database or os.getenv("DB_NAME", "tracker"),
+        database=database or os.getenv("DB_NAME", "pelorus"),
         query={"charset": "utf8mb4"},
     )
 

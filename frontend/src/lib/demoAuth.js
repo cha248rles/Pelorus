@@ -4,7 +4,7 @@
 // localStorage, and the mock API uses its email to find the profile.
 import { SAMPLE_STUDENT_EMAIL } from '../api/mock/seed.js'
 
-const KEY = 'application-tracker:demo-account'
+const KEY = 'pelorus:demo-account'
 const listeners = new Set()
 
 function read() {

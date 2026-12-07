@@ -1,5 +1,5 @@
-"""Tests run against a throwaway database (tracker_test by default) built
-from init/01-schema.sql and filled by the seed script. The real `tracker`
+"""Tests run against a throwaway database (pelorus_test by default) built
+from init/01-schema.sql and filled by the seed script. The real `pelorus`
 database is never touched. Needs the MySQL container to be running.
 """
 
@@ -10,7 +10,7 @@ import pymysql
 import pytest
 from pymysql.constants import CLIENT
 
-TEST_DB = os.environ.setdefault("TEST_DB_NAME", "tracker_test")
+TEST_DB = os.environ.setdefault("TEST_DB_NAME", "pelorus_test")
 os.environ["DB_NAME"] = TEST_DB  # must be set before app.db is imported
 
 from fastapi.testclient import TestClient  # noqa: E402
@@ -30,8 +30,8 @@ def _root_connection():
 
 
 def _build_test_database():
-    # The dump starts with CREATE DATABASE `tracker` / USE `tracker`; point it at the test DB instead.
-    sql = SCHEMA.read_text().replace("`tracker`", f"`{TEST_DB}`")
+    # The dump starts with CREATE DATABASE `pelorus` / USE `pelorus`; point it at the test DB instead.
+    sql = SCHEMA.read_text().replace("`pelorus`", f"`{TEST_DB}`")
     conn = _root_connection()
     try:
         with conn.cursor() as cur:
@@ -39,7 +39,7 @@ def _build_test_database():
             cur.execute(sql)
             while cur.nextset():
                 pass
-            cur.execute(f"GRANT ALL PRIVILEGES ON `{TEST_DB}`.* TO '{os.getenv('DB_USER', 'tracker')}'@'%'")
+            cur.execute(f"GRANT ALL PRIVILEGES ON `{TEST_DB}`.* TO '{os.getenv('DB_USER', 'pelorus')}'@'%'")
     finally:
         conn.close()
 
